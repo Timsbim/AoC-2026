@@ -21,16 +21,16 @@ fn day_04(input: &str) {
     let mut buf: Vec<u8> =
         Vec::with_capacity(input.lines().map(|line| line.len()).sum());
     let mut find = |line: &str| -> usize {
-        'outer: for i in 1..line.len() {
+        'outer: for n in 1..line.len() {
             buf.clear();
-            buf.extend(line.bytes().take(i));
-            for j in (i..line.len()).step_by(i) {
-                for (k, b) in line[j..(j + i).min(line.len())].bytes().enumerate() {
-                    if b != b'?' && buf[k] != b {
-                        if buf[k] != b'?' {
+            buf.extend(line.bytes().take(n));
+            for m in (n..line.len()).step_by(n) {
+                for (i, b) in line[m..(m + n).min(line.len())].bytes().enumerate() {
+                    if b != b'?' && buf[i] != b {
+                        if buf[i] != b'?' {
                             continue 'outer;
                         }
-                        buf[k] = b;
+                        buf[i] = b;
                     }
                 }
             }
