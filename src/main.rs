@@ -1,0 +1,151 @@
+#![allow(dead_code, unused)]
+
+use std::collections::HashMap;
+
+fn main() {
+    let days: [&dyn Fn(&str); 4] = [&day_01, &day_02, &day_03, &day_04];
+    days.into_iter().zip(1..).for_each(|(func, day)| {
+        let file_path = format!("input/day_{:<02}.txt", day);
+        match std::fs::read_to_string(file_path) {
+            Ok(input) => {
+                println!("Day {day}:");
+                func(&input);
+            }
+            _ => println!("Day {day}: no input file available!"),
+        }
+    });
+}
+
+fn day_04(input: &str) {
+    let mut buf: Vec<u8> =
+        Vec::with_capacity(input.lines().map(|line| line.len()).sum());
+    let mut find = |line: &str| -> usize {
+        'outer: for i in 1..line.len() {
+            buf.clear();
+            buf.extend(line.bytes().take(i));
+            for j in (i..line.len()).step_by(i) {
+                for (k, b) in line[j..(j + i).min(line.len())].bytes().enumerate() {
+                    if b != b'?' && buf[k] != b {
+                        if buf[k] != b'?' {
+                            continue 'outer;
+                        }
+                        buf[k] = b;
+                    }
+                }
+            }
+            return buf.len();
+        }
+        return line.len();
+    };
+
+    let num_instr: usize = input.lines().map(|line| find(line)).sum();
+    println!(" 1.) {num_instr}");
+
+    let input = input.lines().collect::<Vec<&str>>().join("");
+    let num_instr = find(&input);
+    println!(" 2.) {num_instr}");
+}
+
+fn day_03(input: &str) {
+    let map: Vec<_> = input.lines().map(|line| line.as_bytes()).collect();
+    let (rows, cols) = (map.len(), map[0].len());
+
+    // Part 1
+    let num_squares = input
+        .lines()
+        .enumerate()
+        .flat_map(|(r0, line)| {
+            line.bytes()
+                .enumerate()
+                .filter(|(_, b)| b == &b'#')
+                .flat_map(move |(c0, _)| {
+                    (1..(rows - r0).min(cols - c0)).map(move |drc| (r0, c0, drc))
+                })
+        })
+        .filter(|&(r0, c0, drc)| {
+            map[r0 + drc][c0] == b'#'
+                && map[r0][c0 + drc] == b'#'
+                && map[r0 + drc][c0 + drc] == b'#'
+        })
+        .count();
+    println!(" 1.) {num_squares}");
+
+    // Part 2
+    let num_squares = input
+        .lines()
+        .enumerate()
+        .flat_map(|(r0, line)| {
+            line.bytes()
+                .enumerate()
+                .filter(|(_, b)| b == &b'#')
+                .flat_map(move |(c0, _)| {
+                    (0..(rows - r0).min(c0 + 1)).flat_map(move |dr| {
+                        (1..(cols - c0).min(rows - r0 - dr)).map(move |dc| (r0, c0, dr, dc))
+                    })
+                })
+        })
+        .filter(|&(r0, c0, dr, dc)| {
+            map[r0 + dr][c0 + dc] == b'#'
+                && map[r0 + dr + dc][c0 + dc - dr] == b'#'
+                && map[r0 + dc][c0 - dr] == b'#'
+        })
+        .count();
+    println!(" 2.) {num_squares}");
+}
+
+fn day_02(input: &str) {
+    const COLORS: &str = "roygbv";
+
+    // Part 1
+    let mut colors = COLORS.bytes().cycle();
+    let _ = colors.next();
+    let steps: usize = input
+        .bytes()
+        .map(|b0| colors.by_ref().take_while(|b1| b1 != &b0).count())
+        .sum::<usize>()
+        + input.len();
+    println!(" 1.) {steps}");
+
+    // Part 2
+    let mut colors: Vec<_> = COLORS.bytes().rev().collect();
+    let counts = input.bytes().fold(HashMap::new(), |mut counts, c| {
+        *counts.entry(c).or_insert(0) += 1;
+        counts
+    });
+    let steps = COLORS
+        .bytes()
+        .rev()
+        .fold((6, 0), |(dist, steps), b| match counts.get(&b) {
+            Some(count) => (5, steps + dist + (*count - 1) * 6),
+            None => (dist - 1, steps),
+        })
+        .1;
+    println!(" 2.) {steps}");
+}
+
+fn day_01(input: &str) {
+    let mut counts: Vec<_> = input
+        .lines()
+        .fold(HashMap::new(), |mut counts, line| {
+            *counts.entry(line).or_insert(0) += 1;
+            counts
+        })
+        .into_iter()
+        .map(|(n_str, count)| (count, n_str))
+        .collect();
+    counts.sort_unstable();
+
+    // Part 1
+    let mut result: u32 = counts[counts.len() - 3..]
+        .iter()
+        .map(|(_, n_str)| n_str.parse::<u32>().unwrap())
+        .product();
+    println!(" 1.) {result}");
+
+    // Part 2
+    result = counts[..3]
+        .iter()
+        .map(|(_, n_str)| n_str.parse::<u32>().unwrap())
+        .product();
+    println!(" 2.) {result}");
+}
