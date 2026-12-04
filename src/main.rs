@@ -17,6 +17,7 @@ fn main() {
 }
 
 fn day_04(input: &str) {
+    // Helpers
     let mut buf: Vec<u8> =
         Vec::with_capacity(input.lines().map(|line| line.len()).sum());
     let mut find = |line: &str| -> usize {
@@ -38,9 +39,11 @@ fn day_04(input: &str) {
         return line.len();
     };
 
+    // Part 1
     let num_instr: usize = input.lines().map(|line| find(line)).sum();
     println!(" 1.) {num_instr}");
 
+    // Part 2
     let input = input.lines().collect::<Vec<&str>>().join("");
     let num_instr = find(&input);
     println!(" 2.) {num_instr}");
