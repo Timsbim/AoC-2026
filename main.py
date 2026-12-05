@@ -99,8 +99,8 @@ def day_03(file_path):
     # Part 1
     num_squares = sum(
         MAP[r1 := r0 + drc][c0] == "#"
-        and MAP[r0][c1 := c0 + drc] == "#"
-        and MAP[r1][c1] == "#"
+            and MAP[r0][c1 := c0 + drc] == "#"
+            and MAP[r1][c1] == "#"
         for r0, line in enumerate(MAP)
         for c0, ch in enumerate(line)
         if ch == "#"
@@ -112,8 +112,8 @@ def day_03(file_path):
     # Part 2
     num_squares = sum(
         MAP[r1 := r0 + dr][c1 := c0 + dc] == "#"
-        and MAP[r1 + dc][c1 - dr] == "#"
-        and MAP[r0 + dc][c0 - dr] == "#"
+            and MAP[r1 + dc][c1 - dr] == "#"
+            and MAP[r0 + dc][c0 - dr] == "#"
         for r0, line in enumerate(MAP)
         for c0, ch in enumerate(line)
         if ch == "#"

@@ -1,24 +1,34 @@
-//#![allow(dead_code, unused)]
+#![allow(dead_code, unused)]
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
+use std::fs::File;
+use std::io::Read;
 
 fn main() {
+    // Preparation: set up buffers
     let mut file_path = String::with_capacity(16);
-    [day_01, day_02, day_03, day_04, day_05]
+    let mut input = String::with_capacity(2_usize.pow(16));
+
+    // Go over the days
+    for (func, day) in [day_01, day_02, day_03, day_04, day_05]
         .into_iter()
         .zip(1..)
-        .for_each(|(func, day)| {
-            file_path.clear();
-            let _ = write!(file_path, "input/day_{:<02}.txt", day);
-            match std::fs::read_to_string(&file_path) {
-                Ok(input) => {
-                    println!("Day {day}:");
-                    func(&input);
-                }
-                _ => println!("Day {day}: no input file available!"),
-            }
-        });
+    {
+        file_path.clear();
+        let _ = write!(file_path, "input/day_{:<02}.txt", day);
+        let Ok(mut file) = File::open(&file_path) else {
+            println!("Day {day}: no input file available!");
+            continue;
+        };
+        input.clear();
+        if file.read_to_string(&mut input).is_err() {
+            println!("Day {day}: coudn't read file");
+            continue;
+        }
+        println!("Day {day}:");
+        func(&input);
+    }
 }
 
 fn day_05(input: &str) {
