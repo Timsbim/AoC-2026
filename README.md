@@ -2,7 +2,7 @@
 
 Thank you [Eric Wastl][Eric] for creating this great source of joy! 🎄
 
-All solutions here are from me, found without any help. There's aboslutely no shame in getting help -- but I like the challenge. The initial solutions are usually done in Python, are messy, and take longer to run. The ones here are refactored and optimised and also in Rust. As [requested][AoC_About] by Eric, the repository doesn't contain any inputs.
+All solutions here are from me, found without any help. There's absolutely no shame in getting help -- but I like the challenge. The initial solutions are usually done in Python, are messy and take longer to run. The ones here are refactored, optimised, and there's also a Rust version. As [requested][AoC_About] by Eric, the repository doesn't contain any inputs.
 
 My statistics ⭐:
 
