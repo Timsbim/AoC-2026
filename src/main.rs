@@ -26,11 +26,11 @@ fn day_05(input: &str) {
             Box::new(|n| n / 10)
         } else if button == "oct" {
             Box::new(|n| format!("{n:o}").parse::<usize>().unwrap())
-        } else if button.starts_with('*') {
-            let m = button[1..].parse::<usize>().unwrap();
+        } else if let Some(number) = button.strip_prefix('*') {
+            let m = number.parse::<usize>().unwrap();
             Box::new(move |n| n * m)
-        } else if button.starts_with('/') {
-            let m = button[1..].parse::<usize>().unwrap();
+        } else if let Some(number) = button.strip_prefix('/') {
+            let m = number.parse::<usize>().unwrap();
             Box::new(move |n| n / m)
         } else if let Some(i) = button.find("->") {
             let (d1, d2) = (button[..i].to_string(), button[i + 2..].to_string());
@@ -44,7 +44,7 @@ fn day_05(input: &str) {
 
     let buttons: Vec<_> = input.split_whitespace().map(to_func).collect();
 
-    // Part 1 &  2
+    // Part 1 & 2
     let mut buf = Vec::with_capacity(1_000);  // Buffer for number swapping
     let sum: usize = (0..)
         .scan(
@@ -64,7 +64,7 @@ fn day_05(input: &str) {
                                 }
                             }),
                     );
-                    last_numbers.extend(buf.drain(..));
+                    last_numbers.append(&mut buf);
                     if m == 2 {  // Pit stop for part 1
                         println!(" 1.) {}", *sum);
                     }
@@ -96,11 +96,11 @@ fn day_04(input: &str) {
             }
             return buf.len();
         }
-        return line.len();
+        line.len()
     };
 
     // Part 1
-    let num_instr: usize = input.lines().map(|line| find(line)).sum();
+    let num_instr: usize = input.lines().map(&mut find).sum();
     println!(" 1.) {num_instr}");
 
     // Part 2
