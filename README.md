@@ -11,5 +11,4 @@ My statistics ⭐:
 
  [AoC]:https://adventofcode.com/2026
  [Eric]:https://was.tl
- [AoC_About]:https://adventofcode.com/2025/about
- 
+ [AoC_About]:https://adventofcode.com/2026/about
