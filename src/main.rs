@@ -45,7 +45,7 @@ fn day_05(input: &str) {
     let buttons: Vec<_> = input.split_whitespace().map(to_func).collect();
 
     // Part 1 & 2
-    let mut buf = Vec::with_capacity(1_000);  // Buffer for number swapping
+    let mut buf = Vec::with_capacity(1_000); // Buffer for number swapping
     let sum: usize = (0..)
         .scan(
             (0, HashSet::new(), Vec::from([0])),
@@ -64,10 +64,12 @@ fn day_05(input: &str) {
                                 }
                             }),
                     );
-                    last_numbers.append(&mut buf);
-                    if m == 2 {  // Pit stop for part 1
+                    if m == 2 {
+                        // Pit stop for part 1
                         println!(" 1.) {}", *sum);
+                        assert_eq!(*sum, 25836);
                     }
+                    last_numbers.append(&mut buf);
                     *sum
                 })
             },
@@ -75,6 +77,7 @@ fn day_05(input: &str) {
         .last()
         .unwrap();
     println!(" 2.) {sum}");
+    assert_eq!(sum, 38417765);
 }
 
 fn day_04(input: &str) {
@@ -100,13 +103,15 @@ fn day_04(input: &str) {
     };
 
     // Part 1
-    let num_instr: usize = input.lines().map(&mut find).sum();
+    let mut num_instr: usize = input.lines().map(&mut find).sum();
     println!(" 1.) {num_instr}");
+    assert_eq!(num_instr, 8144);
 
     // Part 2
     let input = input.lines().collect::<Vec<&str>>().join("");
-    let num_instr = find(&input);
+    num_instr = find(&input);
     println!(" 2.) {num_instr}");
+    assert_eq!(num_instr, 1932);
 }
 
 fn day_03(input: &str) {
@@ -114,7 +119,7 @@ fn day_03(input: &str) {
     let (rows, cols) = (map.len(), map[0].len());
 
     // Part 1
-    let num_squares = input
+    let mut num_squares = input
         .lines()
         .enumerate()
         .flat_map(|(r0, line)| {
@@ -132,9 +137,10 @@ fn day_03(input: &str) {
         })
         .count();
     println!(" 1.) {num_squares}");
+    assert_eq!(num_squares, 306);
 
     // Part 2
-    let num_squares = input
+    num_squares = input
         .lines()
         .enumerate()
         .flat_map(|(r0, line)| {
@@ -154,6 +160,7 @@ fn day_03(input: &str) {
         })
         .count();
     println!(" 2.) {num_squares}");
+    assert_eq!(num_squares, 1254);
 }
 
 fn day_02(input: &str) {
@@ -168,6 +175,7 @@ fn day_02(input: &str) {
         .sum::<usize>()
         + input.len();
     println!(" 1.) {steps}");
+    assert_eq!(steps, 3937);
 
     // Part 2
     let counts = input.bytes().fold(HashMap::new(), |mut counts, c| {
@@ -183,6 +191,7 @@ fn day_02(input: &str) {
         })
         .1;
     println!(" 2.) {steps}");
+    assert_eq!(steps, 6397);
 }
 
 fn day_01(input: &str) {
@@ -198,16 +207,18 @@ fn day_01(input: &str) {
     counts.sort_unstable();
 
     // Part 1
-    let mut result: u32 = counts[counts.len() - 3..]
+    let mut solution: u32 = counts[counts.len() - 3..]
         .iter()
         .map(|(_, n_str)| n_str.parse::<u32>().unwrap())
         .product();
-    println!(" 1.) {result}");
+    println!(" 1.) {solution}");
+    assert_eq!(solution, 82169685);
 
     // Part 2
-    result = counts[..3]
+    solution = counts[..3]
         .iter()
         .map(|(_, n_str)| n_str.parse::<u32>().unwrap())
         .product();
-    println!(" 2.) {result}");
+    println!(" 2.) {solution}");
+    assert_eq!(solution, 201179790);
 }
