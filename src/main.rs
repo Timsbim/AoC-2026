@@ -1,14 +1,17 @@
 //#![allow(dead_code, unused)]
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
 
 fn main() {
+    let mut file_path = String::with_capacity(16);
     [day_01, day_02, day_03, day_04, day_05]
         .into_iter()
         .zip(1..)
         .for_each(|(func, day)| {
-            let file_path = format!("input/day_{:<02}.txt", day);
-            match std::fs::read_to_string(file_path) {
+            file_path.clear();
+            let _ = write!(file_path, "input/day_{:<02}.txt", day);
+            match std::fs::read_to_string(&file_path) {
                 Ok(input) => {
                     println!("Day {day}:");
                     func(&input);
