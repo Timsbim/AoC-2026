@@ -1,4 +1,4 @@
-#![allow(dead_code, unused)]
+//#![allow(dead_code, unused)]
 
 use std::collections::{HashMap, HashSet};
 
@@ -19,7 +19,7 @@ fn main() {
 }
 
 fn day_05(input: &str) {
-    // Helper
+    // Preparation
     fn to_func(button: &str) -> Box<dyn Fn(usize) -> usize> {
         let button = &button[1..button.len() - 1];
         if button == "bksp" {
@@ -45,7 +45,7 @@ fn day_05(input: &str) {
     let buttons: Vec<_> = input.split_whitespace().map(to_func).collect();
 
     // Part 1 & 2
-    let mut buf = Vec::with_capacity(1_000); // Buffer for number swapping
+    let mut buf = Vec::with_capacity(1_000); // Buffer for numbers swapping
     let sum: usize = (0..)
         .scan(
             (0, HashSet::new(), Vec::from([0])),
@@ -64,8 +64,8 @@ fn day_05(input: &str) {
                                 }
                             }),
                     );
+                    // Pit stop for part 1
                     if m == 2 {
-                        // Pit stop for part 1
                         println!(" 1.) {}", *sum);
                         assert_eq!(*sum, 25836);
                     }
@@ -81,25 +81,37 @@ fn day_05(input: &str) {
 }
 
 fn day_04(input: &str) {
-    // Helper
-    let mut buf: Vec<u8> = Vec::with_capacity(input.lines().map(|line| line.len()).sum());
+    // Preparation
+    let capacity = input.lines().map(|line| line.len()).sum();
+    let mut pattern: Vec<u8> = Vec::with_capacity(capacity);
     let mut find = |line: &str| -> usize {
-        'outer: for n in 1..line.len() {
-            buf.clear();
-            buf.extend(line.bytes().take(n));
-            for m in (n..line.len()).step_by(n) {
-                for (i, b) in line[m..(m + n).min(line.len())].bytes().enumerate() {
-                    if b != b'?' && buf[i] != b {
-                        if buf[i] != b'?' {
-                            continue 'outer;
-                        }
-                        buf[i] = b;
-                    }
+        (1..=line.len())
+            .filter_map(|n| {
+                if n == line.len() {
+                    return Some(line.len());
                 }
-            }
-            return buf.len();
-        }
-        line.len()
+                pattern.clear();
+                pattern.extend(line.bytes().take(n));
+                (n..line.len())
+                    .step_by(n)
+                    .try_fold(pattern.len(), |len, m| {
+                        line[m..(m + n).min(line.len())]
+                            .bytes()
+                            .enumerate()
+                            .all(|(i, b)| {
+                                if b != b'?' && pattern[i] != b {
+                                    if pattern[i] != b'?' {
+                                        return false;
+                                    }
+                                    pattern[i] = b;
+                                }
+                                true
+                            })
+                            .then_some(len)
+                    })
+            })
+            .next()
+            .unwrap()
     };
 
     // Part 1
@@ -115,6 +127,7 @@ fn day_04(input: &str) {
 }
 
 fn day_03(input: &str) {
+    // Preparation
     let map: Vec<_> = input.lines().map(|line| line.as_bytes()).collect();
     let (rows, cols) = (map.len(), map[0].len());
 
@@ -164,6 +177,7 @@ fn day_03(input: &str) {
 }
 
 fn day_02(input: &str) {
+    // Preparation
     const COLORS: &str = "roygbv";
 
     // Part 1
@@ -195,6 +209,7 @@ fn day_02(input: &str) {
 }
 
 fn day_01(input: &str) {
+    // Preparation
     let mut counts: Vec<_> = input
         .lines()
         .fold(HashMap::new(), |mut counts, line| {
