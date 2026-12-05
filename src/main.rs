@@ -1,25 +1,85 @@
 #![allow(dead_code, unused)]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 fn main() {
-    let days: [&dyn Fn(&str); 4] = [&day_01, &day_02, &day_03, &day_04];
-    days.into_iter().zip(1..).for_each(|(func, day)| {
-        let file_path = format!("input/day_{:<02}.txt", day);
-        match std::fs::read_to_string(file_path) {
-            Ok(input) => {
-                println!("Day {day}:");
-                func(&input);
+    [day_01, day_02, day_03, day_04, day_05]
+        .into_iter()
+        .zip(1..)
+        .for_each(|(func, day)| {
+            let file_path = format!("input/day_{:<02}.txt", day);
+            match std::fs::read_to_string(file_path) {
+                Ok(input) => {
+                    println!("Day {day}:");
+                    func(&input);
+                }
+                _ => println!("Day {day}: no input file available!"),
             }
-            _ => println!("Day {day}: no input file available!"),
+        });
+}
+
+fn day_05(input: &str) {
+    // Helper
+    fn to_func(button: &str) -> Box<dyn Fn(usize) -> usize> {
+        let button = &button[1..button.len() - 1];
+        if button == "bksp" {
+            Box::new(|n| n / 10)
+        } else if button == "oct" {
+            Box::new(|n| format!("{n:o}").parse::<usize>().unwrap())
+        } else if button.starts_with('*') {
+            let m = button[1..].parse::<usize>().unwrap();
+            Box::new(move |n| n * m)
+        } else if button.starts_with('/') {
+            let m = button[1..].parse::<usize>().unwrap();
+            Box::new(move |n| n / m)
+        } else if let Some(i) = button.find("->") {
+            let (d1, d2) = (button[..i].to_string(), button[i + 2..].to_string());
+            Box::new(move |n| n.to_string().replace(&d1, &d2).parse::<usize>().unwrap())
+        } else {
+            let m = button.parse::<usize>().unwrap();
+            let shift = 10_usize.pow(m.checked_ilog10().unwrap_or(0) + 1);
+            Box::new(move |n| n * shift + m)
         }
-    });
+    }
+
+    let buttons: Vec<_> = input.split_whitespace().map(to_func).collect();
+
+    // Part 1 &  2
+    let mut buf = Vec::with_capacity(1_000);  // Buffer for number swapping
+    let sum: usize = (0..)
+        .scan(
+            (0, HashSet::new(), Vec::from([0])),
+            |(sum, numbers, last_numbers), m| {
+                (!last_numbers.is_empty()).then(|| {
+                    buf.extend(
+                        last_numbers
+                            .drain(..)
+                            .flat_map(|n| buttons.iter().map(move |f| f(n)))
+                            .filter(|&n| {
+                                if n < 10_000 && numbers.insert(n) {
+                                    *sum += n;
+                                    true
+                                } else {
+                                    false
+                                }
+                            }),
+                    );
+                    last_numbers.extend(buf.drain(..));
+                    if m == 2 {  // Pit stop for part 1
+                        println!(" 1.) {}", *sum);
+                    }
+                    *sum
+                })
+            },
+        )
+        .last()
+        .unwrap();
+    println!(" 2.) {sum}");
 }
 
 fn day_04(input: &str) {
-    // Helpers
-    let mut buf: Vec<u8> =
-        Vec::with_capacity(input.lines().map(|line| line.len()).sum());
+    // Helper
+    let mut buf: Vec<u8> = Vec::with_capacity(input.lines().map(|line| line.len()).sum());
     let mut find = |line: &str| -> usize {
         'outer: for n in 1..line.len() {
             buf.clear();
@@ -110,7 +170,6 @@ fn day_02(input: &str) {
     println!(" 1.) {steps}");
 
     // Part 2
-    let mut colors: Vec<_> = COLORS.bytes().rev().collect();
     let counts = input.bytes().fold(HashMap::new(), |mut counts, c| {
         *counts.entry(c).or_insert(0) += 1;
         counts
