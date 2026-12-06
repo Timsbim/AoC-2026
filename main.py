@@ -1,9 +1,135 @@
 from collections import Counter
 from functools import reduce
 from itertools import cycle, product
-from math import prod
+from math import prod, sqrt
 from operator import itemgetter
 from pathlib import Path
+
+
+def day_06(file_path):
+    # Preparation
+
+    def delta(level, step, i):
+        if i < step:
+            return (level, level + i)
+        if i < 2 * step:
+            return (level + i % step, level + step)
+        if i < 3 * step:
+            return (level + step, level + step - i % step)
+        return (level + step - i % step, level)
+
+    def rotate_90_degree(coordinates, step):
+        return coordinates[1], step - coordinates[0]
+
+    with open(file_path, "r") as file:
+        lines = file.read().splitlines()
+    GRAPH = {}
+    for line in lines:
+        light, connects = line.split("-")
+        light, connects = int(light), list(map(int, connects.split(",")))
+        base = GRAPH.setdefault(light, set())
+        base.update(connects)
+        for connect in connects:
+            GRAPH.setdefault(connect, set()).add(light)
+    COORDINATES = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
+    SPECIAL = 2026
+
+    # Part 1 & 2
+    coordinates, level, lights = {}, 0, set(GRAPH)
+    while True:  # Peel layers of, from the outside in
+        # Build next layer and identify corners
+        corners, layer = [], set()
+        for light in lights:
+            connects = GRAPH[light]
+            count = sum(1 for light in connects if light in lights)
+            if count > 3:
+                continue
+            if count == 2:  # Corner light
+                corners.append(light)
+            layer.add(light)
+        lights.difference_update(layer)  # Remove layer from all lights
+
+        # Pick normalizing start
+        step = len(layer) // 4
+        if level == 0:  # Random choice for first pass
+            last = corners[0]
+            if last == SPECIAL or last in COORDINATES:
+                coordinates[last] = level, level
+            layer.discard(last)
+            i = 1
+        else:  # Pick the first 2 lights that align with the last layer
+            for corner in corners:  # Start with corner that aligns
+                if corner in GRAPH[last_1]:
+                    if corner == SPECIAL or corner in COORDINATES:
+                        coordinates[corner] = level, level
+                    layer.discard(corner)
+                    break
+            for light in GRAPH[last_2]:  # Follow with light that alingns
+                if light in layer:
+                    last = light
+                    last_1 = last
+                    if last == SPECIAL or last in COORDINATES:
+                        coordinates[last] = level, level + 1
+                    layer.discard(last)
+                    break
+            i = 2
+        # Go into layer as deep as needed (usually only 1 step)
+        check = SPECIAL in layer or not layer.isdisjoint(COORDINATES)
+        stop = False
+        while layer:
+            for light in GRAPH[last]:
+                if light not in layer:
+                    continue
+                if i == 1:
+                    last_1 = light
+                elif i == 2:
+                    last_2 = light
+                    if not check:
+                        stop = True
+                        break
+                if light == SPECIAL or light in COORDINATES:
+                    coordinates[light] = delta(level, step, i)
+                layer.discard(light)
+                last = light
+                i += 1
+                break
+            if stop:
+                break
+        # Break out of while loop when only the center light remains (part 1)
+        if len(lights) == 1:
+            solution_1 = lights.pop()
+            if solution_1 == SPECIAL or solution_1 in COORDINATES:
+                coordinates[solution_1] = level + 1, level + 1
+            break
+        level += 1
+
+    # Rotate and flip until it fits
+    step = int(sqrt(len(GRAPH))) - 1
+    X, Y = COORDINATES[1]
+    for n in range(8):
+        if n == 4:  # Flip in 5th pass
+            for c in 1, 2, 3, SPECIAL:
+                x, y = coordinates[c]
+                coordinates[c] = step - x, y
+        elif n > 0:  # Rotate if not first or 5th pass
+            for c in 1, 2, 3, SPECIAL:
+                coordinates[c] = rotate_90_degree(coordinates[c], step)
+        # Get shift from first coordinate
+        x, y = coordinates[1]
+        dx, dy = X - x, Y - y
+        for c in 2, 3:  # Shift 2 and 3 and check if it fits
+            x, y = coordinates[c]
+            if (x + dx, y + dy) != COORDINATES[c]:
+                break
+        else:  # It fits: shift special coordinate
+            x, y = coordinates[SPECIAL]
+            solution_2 = f"{x + dx},{y + dy}"
+            break
+
+    print(f" 1.) {solution_1}")
+    assert solution_1 == 1282
+    print(f" 2.) {solution_2}")
+    assert solution_2 == "42,37"
 
 
 def day_05(file_path):
@@ -22,10 +148,8 @@ def day_05(file_path):
             return lambda m: int(str(m).replace(button[:i], button[i+2:]))
         return lambda m: m * 10 + int(button)
 
-
     def apply(n, func):
         return func(n)
-
 
     with open(file_path, "r") as file:
         BUTTONS = tuple(file.read().strip().split())
@@ -172,7 +296,7 @@ def day_01(file_path):
     assert solution == 201179790
 
 
-DAYS = day_01, day_02, day_03, day_04, day_05
+DAYS = day_01, day_02, day_03, day_04, day_05, day_06
 
 
 if __name__ == "__main__":
