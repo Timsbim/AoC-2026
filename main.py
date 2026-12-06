@@ -18,6 +18,10 @@ def day_06(file_path):
             return (level + step, level + step - i % step)
         return (level + step - i % step, level)
 
+    def update_coordinates(coordinates, light, level, step, i):
+        if light == SPECIAL or light in COORDINATES:
+            coordinates[light] = delta(level, step, i)
+
     def rotate_90_degree(coordinates, step):
         return coordinates[1], step - coordinates[0]
 
@@ -53,23 +57,20 @@ def day_06(file_path):
         step = len(layer) // 4
         if level == 0:  # Random choice for first pass
             last = corners[0]
-            if last == SPECIAL or last in COORDINATES:
-                coordinates[last] = level, level
+            update_coordinates(coordinates, last, level, step, 0)
             layer.discard(last)
             i = 1
         else:  # Pick the first 2 lights that align with the last layer
             for corner in corners:  # Start with corner that aligns
                 if corner in GRAPH[last_1]:
-                    if corner == SPECIAL or corner in COORDINATES:
-                        coordinates[corner] = level, level
+                    update_coordinates(coordinates, corner, level, step, 0)
                     layer.discard(corner)
                     break
             for light in GRAPH[last_2]:  # Follow with light that alingns
                 if light in layer:
                     last = light
                     last_1 = last
-                    if last == SPECIAL or last in COORDINATES:
-                        coordinates[last] = level, level + 1
+                    update_coordinates(coordinates, light, level, step, 1)
                     layer.discard(last)
                     break
             i = 2
@@ -87,8 +88,7 @@ def day_06(file_path):
                     if not check:
                         stop = True
                         break
-                if light == SPECIAL or light in COORDINATES:
-                    coordinates[light] = delta(level, step, i)
+                update_coordinates(coordinates, light, level, step, i)
                 layer.discard(light)
                 last = light
                 i += 1
@@ -98,8 +98,7 @@ def day_06(file_path):
         # Break out of while loop when only the center light remains (part 1)
         if len(lights) == 1:
             solution_1 = lights.pop()
-            if solution_1 == SPECIAL or solution_1 in COORDINATES:
-                coordinates[solution_1] = level + 1, level + 1
+            update_coordinates(coordinates, solution_1, level + 1, step, 0)
             break
         level += 1
 
