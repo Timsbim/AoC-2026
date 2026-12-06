@@ -18,12 +18,12 @@ def day_06(file_path):
             return (level + step, level + step - i % step)
         return (level + step - i % step, level)
 
-    def update_coordinates(coordinates, light, level, step, i):
-        if light == SPECIAL or light in COORDINATES:
-            coordinates[light] = delta(level, step, i)
+    def update_targets(targets, light, level, step, i):
+        if light == SPECIAL or light in TARGETS:
+            targets[light] = delta(level, step, i)
 
-    def rotate_90_degree(coordinates, step):
-        return coordinates[1], step - coordinates[0]
+    def rotate_90_degree(targets, step):
+        return targets[1], step - targets[0]
 
     with open(file_path, "r") as file:
         lines = file.read().splitlines()
@@ -35,11 +35,11 @@ def day_06(file_path):
         base.update(connects)
         for connect in connects:
             GRAPH.setdefault(connect, set()).add(light)
-    COORDINATES = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
+    TARGETS = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
     SPECIAL = 2026
 
     # Part 1 & 2
-    coordinates, level, lights = {}, 0, set(GRAPH)
+    targets, lights, level = {}, set(GRAPH), 0
     while True:  # Peel layers of, from the outside in
         # Build next layer and identify corners
         corners, layer = [], set()
@@ -52,76 +52,75 @@ def day_06(file_path):
                 corners.append(light)
             layer.add(light)
         lights.difference_update(layer)  # Remove layer from all lights
-
-        # Pick normalizing start
-        step = len(layer) // 4
-        if level == 0:  # Random choice for first pass
-            last = corners[0]
-            update_coordinates(coordinates, last, level, step, 0)
-            layer.discard(last)
-            i = 1
-        else:  # Pick the first 2 lights that align with the last layer
-            for corner in corners:  # Start with corner that aligns
-                if corner in GRAPH[last_1]:
-                    update_coordinates(coordinates, corner, level, step, 0)
-                    layer.discard(corner)
-                    break
-            for light in GRAPH[last_2]:  # Follow with light that alingns
-                if light in layer:
-                    last = light
-                    last_1 = last
-                    update_coordinates(coordinates, light, level, step, 1)
-                    layer.discard(last)
-                    break
-            i = 2
-        # Go into layer as deep as needed (usually only 1 step)
-        check = SPECIAL in layer or not layer.isdisjoint(COORDINATES)
-        stop = False
-        while layer:
-            for light in GRAPH[last]:
-                if light not in layer:
-                    continue
-                if i == 1:
-                    last_1 = light
-                elif i == 2:
-                    last_2 = light
-                    if not check:
-                        stop = True
+        if len(targets) < 4:
+            # Pick normalizing start
+            step = len(layer) // 4
+            if level == 0:  # Random choice for first pass
+                last = corners[0]
+                update_targets(targets, last, level, step, 0)
+                layer.discard(last)
+                i = 1
+            else:  # Pick the first 2 lights that align with the last layer
+                for corner in corners:  # Start with corner that aligns
+                    if corner in GRAPH[last_1]:
+                        update_targets(targets, corner, level, step, 0)
+                        layer.discard(corner)
                         break
-                update_coordinates(coordinates, light, level, step, i)
-                layer.discard(light)
-                last = light
-                i += 1
-                break
-            if stop:
-                break
+                for light in GRAPH[last_2]:  # Follow with light that alingns
+                    if light in layer:
+                        last = last_1 = light
+                        update_targets(targets, light, level, step, 1)
+                        layer.discard(last)
+                        break
+                i = 2
+            # Go into layer as deep as needed (usually only 1 step)
+            check = SPECIAL in layer or not layer.isdisjoint(TARGETS)
+            stop = False
+            while layer:
+                for light in GRAPH[last]:
+                    if light not in layer:
+                        continue
+                    if i == 1:
+                        last_1 = light
+                    elif i == 2:
+                        last_2 = light
+                        if not check:
+                            stop = True
+                            break
+                    update_targets(targets, light, level, step, i)
+                    layer.discard(light)
+                    last = light
+                    i += 1
+                    break
+                if stop:
+                    break
         # Break out of while loop when only the center light remains (part 1)
         if len(lights) == 1:
             solution_1 = lights.pop()
-            update_coordinates(coordinates, solution_1, level + 1, step, 0)
+            update_targets(targets, solution_1, level + 1, step, 0)
             break
         level += 1
 
     # Rotate and flip until it fits
     step = int(sqrt(len(GRAPH))) - 1
-    X, Y = COORDINATES[1]
+    X, Y = TARGETS[1]
     for n in range(8):
         if n == 4:  # Flip in 5th pass
             for c in 1, 2, 3, SPECIAL:
-                x, y = coordinates[c]
-                coordinates[c] = step - x, y
+                x, y = targets[c]
+                targets[c] = step - x, y
         elif n > 0:  # Rotate if not first or 5th pass
             for c in 1, 2, 3, SPECIAL:
-                coordinates[c] = rotate_90_degree(coordinates[c], step)
+                targets[c] = rotate_90_degree(targets[c], step)
         # Get shift from first coordinate
-        x, y = coordinates[1]
+        x, y = targets[1]
         dx, dy = X - x, Y - y
         for c in 2, 3:  # Shift 2 and 3 and check if it fits
-            x, y = coordinates[c]
-            if (x + dx, y + dy) != COORDINATES[c]:
+            x, y = targets[c]
+            if (x + dx, y + dy) != TARGETS[c]:
                 break
         else:  # It fits: shift special coordinate
-            x, y = coordinates[SPECIAL]
+            x, y = targets[SPECIAL]
             solution_2 = f"{x + dx},{y + dy}"
             break
 

@@ -11,7 +11,7 @@ fn main() {
     let mut input = String::with_capacity(2_usize.pow(16));
 
     // Go over the days
-    for (func, day) in [day_01, day_02, day_03, day_04, day_05]
+    for (func, day) in [day_01, day_02, day_03, day_04, day_05, day_06]
         .into_iter()
         .zip(1..)
     {
@@ -29,6 +29,180 @@ fn main() {
         println!("Day {day}:");
         func(&input);
     }
+}
+
+fn day_06(input: &str) {
+    // Preparation
+    fn to_coordinate(level: isize, step: isize, i: isize) -> (isize, isize) {
+        if i < step {
+            (level, level + i)
+        } else if i < 2 * step {
+            (level + i % step, level + step)
+        } else if i < 3 * step {
+            (level + step, level + step - i % step)
+        } else {
+            (level + step - i % step, level)
+        }
+    }
+
+    fn rotate_90_degree(coordinate: (isize, isize), step: isize) -> (isize, isize) {
+        (coordinate.1, step - coordinate.0)
+    }
+
+    // Build a graph out of the input
+    let graph: HashMap<u16, HashSet<u16>> = input
+        .lines()
+        .fold(
+            HashMap::new(),
+            |mut graph, line| {
+                let (light_0, connects) = line.split_once('-').unwrap();
+                let light_0 = light_0.parse::<u16>().unwrap();
+                connects
+                    .split(',')
+                    .map(|light| light.parse::<u16>().unwrap())
+                    .for_each(|light_1| {
+                        graph.entry(light_0).or_insert(HashSet::new()).insert(light_1);
+                        graph.entry(light_1).or_insert(HashSet::new()).insert(light_0);
+                    });
+                graph
+            }
+        );
+    // Special lights
+    const TARGETS: [u16; 4] = [1, 2, 3, 2026];
+
+    // Part 1 & 2
+
+    // Peel layers of, from the outside in
+    let mut targets: HashMap<u16, (isize, isize)> = HashMap::new();
+    let mut remaining: HashSet<_> = graph.keys().copied().collect();
+    let mut level = 0_isize;
+    let mut corners = [0_u16; 4];
+    let mut layer: HashSet<u16> = HashSet::new();
+    let (mut last_1, mut last_2) = (0_u16, 0_u16);
+    loop {
+        // Build next layer and identify corners
+        let mut c: usize = 0;
+        layer.clear();
+        remaining
+            .iter()
+            .for_each(|light| {
+                let count = graph[light]
+                    .iter()
+                    .filter(|light| remaining.contains(light))
+                    .count();
+                if count <= 3 {
+                    if count == 2 {
+                        corners[c] = *light;
+                        c += 1;
+                    }
+                    layer.insert(*light);
+                }
+            });
+        remaining.retain(|light| !layer.contains(light));
+
+        if targets.len() < 4 {
+            let mut last = corners[0];
+            let mut i = 1_isize;
+            // Pick normalizing start
+            let step = layer.len() as isize / 4;
+            if level == 0 {  // Random choice for first pass
+                if TARGETS.contains(&last) {
+                    targets.insert(last, to_coordinate(level, step, 0));
+                }
+                layer.remove(&last);
+                i = 1;
+            } else {  // Pick the first 2 lights that align with the last layer
+                let corner = *corners  // Start with corner that aligns
+                    .iter()
+                    .find(|corner| {
+                        graph[&last_1].iter().any(|light| &light == corner)
+                    })
+                    .unwrap();
+                if TARGETS.contains(&corner) {
+                    targets.insert(corner, to_coordinate(level, step, 0));
+                }
+                layer.remove(&corner);
+                last = *graph[&last_2]  // Follow with light that alingns
+                    .iter()
+                    .find(|light| layer.contains(light))
+                    .unwrap();
+                last_1 = last;
+                if TARGETS.contains(&last) {
+                    targets.insert(last, to_coordinate(level, step, 1));
+                }
+                layer.remove(&last);
+                i = 2;
+            }
+            // Go into layer as deep as needed (usually only 1 step)
+            let check = TARGETS.iter().any(|target| layer.contains(target));
+            'outer: while !layer.is_empty() {
+                for &light in &graph[&last] {
+                    if !layer.contains(&light) {
+                        continue;
+                    }
+                    if i == 1 {
+                        last_1 = light;
+                    } else if i == 2 {
+                        last_2 = light;
+                        if !check {
+                            break 'outer;
+                        }
+                    }
+                    if TARGETS.contains(&light) {
+                        targets.insert(light, to_coordinate(level, step, i));
+                    }
+                    layer.remove(&light);
+                    last = light;
+                    i += 1;
+                    break;
+                }
+            }
+        }
+
+        if remaining.len() == 1 {
+            let center = remaining.drain().next().unwrap();
+            println!(" 1.) {center}");
+            assert_eq!(center, 1282);
+            break;
+        }
+        level += 1;
+    }
+
+    // Rotate and flip until it fits
+    let step = graph.len().isqrt() as isize - 1;
+    let (mut x, mut y, mut dx, mut dy) = (0_isize, 0_isize, 0_isize, 0_isize);
+    let mut solution_2 = "no solution".to_string();
+    'outer: for n in 0..8 {
+        if n == 4 {  // Flip in 5. pass
+            for c in TARGETS {
+                (x, y) = targets[&c];
+                targets.insert(c, (step - x, y));
+            }
+        } else if n > 0 {  // Rotate if not 1. or 5. pass
+            for c in TARGETS {
+                targets.insert(c, rotate_90_degree(targets[&c], step));
+            }
+        }
+        // Get shift from first coordinate
+        (x, y) = targets[&1];
+        (dx, dy) = (47 - x, 30 - y);
+        // Shift 2 and 3 and check if it fits
+        (x, y) = targets[&2];
+        if (x + dx, y + dy) != (29, 59) {
+            continue 'outer;
+        }
+        (x, y) = targets[&3];
+        if (x + dx, y + dy) != (56, 35) {
+            continue 'outer;
+        }
+        // It fits: shift special coordinate
+        (x, y) = targets[&2026];
+        solution_2 = format!("{},{}", x + dx, y + dy);
+        break;
+    }
+
+    println!(" 2.) {solution_2}");
+    assert_eq!(solution_2, "42,37");
 }
 
 fn day_05(input: &str) {
