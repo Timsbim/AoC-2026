@@ -23,7 +23,7 @@ fn main() {
         };
         input.clear();
         if file.read_to_string(&mut input).is_err() {
-            println!("Day {day}: coudn't read file");
+            println!("Day {day}: couldn't read file");
             continue;
         }
         println!("Day {day}:");
