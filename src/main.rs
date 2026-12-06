@@ -187,13 +187,11 @@ fn day_06(input: &str) {
         (x, y) = targets[&1];
         (dx, dy) = (47 - x, 30 - y);
         // Shift 2 and 3 and check if it fits
-        (x, y) = targets[&2];
-        if (x + dx, y + dy) != (29, 59) {
-            continue 'outer;
-        }
-        (x, y) = targets[&3];
-        if (x + dx, y + dy) != (56, 35) {
-            continue 'outer;
+        for (goal, c) in [(29, 59), (56, 35)].into_iter().zip(2..) {
+            (x, y) = targets[&c];
+            if (x + dx, y + dy) != goal {
+                continue 'outer;
+            }
         }
         // It fits: shift special coordinate
         (x, y) = targets[&2026];
