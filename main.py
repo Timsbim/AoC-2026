@@ -6,6 +6,111 @@ from operator import itemgetter
 from pathlib import Path
 
 
+def day_07(file_path):
+    # Preparation
+    with open(file_path, "r") as file:
+        instructions = file.read()
+    ATS, INSTRUCTIONS = {}, []
+    for line in instructions.splitlines():
+        point, _, *rest = line.split()
+        if rest[0] == "at":
+            ATS[point] = tuple(map(int, rest[-1].split(",")))
+        elif rest[0] == "between":
+            INSTRUCTIONS.append(("between", point, rest[1], rest[3]))
+        elif rest[-2] == "from":
+            p_from, (dx, dy) = rest[-1], map(int, rest[0].split(","))
+            INSTRUCTIONS.append(("from", point, p_from, dx, dy))
+        else:
+            print("Ups!")
+
+    # Part 1
+    ats = dict(ATS)
+    instructions = list(INSTRUCTIONS)
+    while "SHOVEL" not in ats:
+        new_instructions = []
+        for instr in INSTRUCTIONS:
+            switch, *rest = instr
+            match switch:
+                case "between":
+                    p_between, p1, p2 = rest
+                    if p1 in ats and p2 in ats:
+                        (x1, y1), (x2, y2) = ats[p1], ats[p2]
+                        ats[p_between] = (x1 + x2) // 2, (y1 + y2) // 2
+                    elif p_between in ats and p1 in ats:
+                        (x1, y1), (x2, y2) = ats[p1], ats[p_between]
+                        ats[p2] = x2 + (x2 - x1), y2 + (y2 - y1)
+                    elif p_between in ats and p2 in ats:
+                        (x1, y1), (x2, y2) = ats[p_between], ats[p2]
+                        ats[p1] = x1 - (x2 - x1), y1 - (y2 - y1)
+                    else:
+                        new_instructions.append(instr)
+                case "from":
+                    p_to, p_from, dx, dy = rest
+                    if p_from in ats:
+                        x, y = ats[p_from]
+                        ats[p_to] = x + dx, y + dy
+                    elif p_to in ats:
+                        x, y = ats[p_to]
+                        ats[p_from] = x - dx, y - dy
+                    else:
+                        new_instructions.append(instr)
+                case _:
+                    print("Ups!")
+        instructions = new_instructions
+
+    solution = str(ats["SHOVEL"])[1:-1].replace(" ", "")
+    print(f" 1.) {solution}")
+    assert solution == "19811,18879"
+
+    # Part 2 (with Sympy)
+    variables = set(ATS)
+    instructions = list(INSTRUCTIONS)
+    for instr in instructions:
+        switch, *rest = instr
+        match switch:
+            case "between":
+                variables.update(rest)
+            case "from":
+                variables.update(rest[:2])
+            case _:
+                print("Ups!")
+
+    from sympy import symbols, Matrix
+    from sympy.solvers.solveset import linsolve
+
+    variables = {var: n for n, var in enumerate(sorted(variables))}
+    syms = [symbols(f"{var}_{sub}") for var in variables for sub in ("x", "y")]
+    equations = []
+    for instr in instructions:
+        switch, *rest = instr
+        match switch:
+            case "between":
+                p_between, p1, p2 = rest
+                if p_between in variables and p1 in variables and p2 in variables:
+                    i_inbetween = 2 * variables[p_between]
+                    i1, i2 = 2 * variables[p1], 2 * variables[p2]
+                    equations.append(2 * syms[i_inbetween] - syms[i1] - syms[i2])
+                    equations.append(2 * syms[i_inbetween + 1] - syms[i1 + 1] - syms[i2 + 1])
+            case "from":
+                p_to, p_from, dx, dy = rest
+                if p_to in variables and p_from in variables:
+                    i_to, i_from = 2 * variables[p_to], 2 * variables[p_from]
+                    equations.append(syms[i_to] - syms[i_from] - dx)
+                    equations.append(syms[i_to + 1] - syms[i_from + 1] - dy)
+            case _:
+                print("Ups!")
+    for p in ATS:
+        i = 2 * variables[p]
+        x, y = ATS[p]
+        equations.append(syms[i] - x)
+        equations.append(syms[i + 1] - y)
+
+    solutions = linsolve(equations, syms).args[0]
+    solution = f"{solutions[-2]},{solutions[-1]}"
+    print(f" 2.) {solution}")
+    assert solution == "16335,17193"
+
+
 def day_06(file_path):
     # Preparation
 
@@ -294,7 +399,7 @@ def day_01(file_path):
     assert solution == 201179790
 
 
-DAYS = day_01, day_02, day_03, day_04, day_05, day_06
+DAYS = day_01, day_02, day_03, day_04, day_05, day_06, day_07
 
 
 if __name__ == "__main__":
