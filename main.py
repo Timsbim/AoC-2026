@@ -62,7 +62,7 @@ def day_07(file_path):
     print(f" 1.) {solution}")
     assert solution == "19811,18879"
 
-    # Part 2 (with Sympy)
+    # Part 2 (with SymPy)
     variables = set(ATS)
     instructions = list(INSTRUCTIONS)
     for instr in instructions:
