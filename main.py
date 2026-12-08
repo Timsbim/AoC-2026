@@ -20,32 +20,25 @@ def day_08(file_path):
         PWD_START = int(next(file).split(": ")[1])
         LEN = int(next(file).split(": ")[1])
 
-    # Produce first 10_000 characters (mainly of 2. part)
+    # Produce first 10_000 characters (mainly for 2. part)
     string = SEED
     start, length = 0, 1
     while len(string) <= 10_000:
-        string += string[start : start + length][::-1]
+        string += string[start : 2 * start + 1][::-1]
         start += 1
-        length += 1
 
     # Part 1: straight forward
     solution_1 = string[PWD_START - 1: PWD_START - 1 + LEN]
     print(f" 1.) {solution_1}")
     assert solution_1 == "qvbdtwnjwqjdtwqv"
 
-    START = len(SEED) - 1
-
-    def step(i):
-        if i <= START:
-            return 0
-        return ceil((-1 + sqrt(1 + 8 * (i - START))) / 2)
-
     # Part 2: work back from endpoint
+    START = len(SEED) - 1
     chars = []
     for d in range(LEN):
         i = 100_000_000_000_000 + PWD_START + d
         while i > 10_000:
-            n = step(i)
+            n = ceil((-1 + sqrt(1 + 8 * (i - START))) / 2)
             upper = START + n * (n + 1) // 2
             lower = upper - n + 1
             i = n + upper - i
