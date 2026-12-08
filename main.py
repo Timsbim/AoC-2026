@@ -22,7 +22,7 @@ def day_08(file_path):
 
     # Produce first 10_000 characters (mainly for 2. part)
     string = SEED
-    start, length = 0, 1
+    start = 0
     while len(string) <= 10_000:
         string += string[start : 2 * start + 1][::-1]
         start += 1
