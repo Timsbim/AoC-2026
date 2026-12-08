@@ -36,11 +36,14 @@ def day_08(file_path):
     START = len(SEED) - 1
     chars = []
     for d in range(LEN):
-        i = 100_000_000_000_000 + PWD_START + d
+        i = 100_000_000_000_000 + PWD_START - 1 + d
         while i > 10_000:
+            # Determine in which step the char at index i was added
+            # => Solve: i <= START + n * (n + 1) / 2
+            #        => 0 <= 2 * (START - i) + n + n * n
+            #        => 0 <= [-1 + sqrt(b + 8 (i - START)] / 2
             n = ceil((-1 + sqrt(1 + 8 * (i - START))) / 2)
-            upper = START + n * (n + 1) // 2
-            i = n + upper - i
+            i = START + (n * (n + 1) // 2) + (n - i - 1)
         chars.append(string[i])
     solution_2 = "".join(chars)
     print(f" 2.) {solution_2}")
