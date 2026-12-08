@@ -40,7 +40,6 @@ def day_08(file_path):
         while i > 10_000:
             n = ceil((-1 + sqrt(1 + 8 * (i - START))) / 2)
             upper = START + n * (n + 1) // 2
-            lower = upper - n + 1
             i = n + upper - i
         chars.append(string[i])
     solution_2 = "".join(chars)
