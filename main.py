@@ -1,85 +1,85 @@
+# /// script
+# requires-python = ">=3.15"
+# dependencies = [
+#     "sympy>=1.14.0",
+# ]
+# ///
 from collections import Counter
 from functools import reduce
 from itertools import cycle, product
-from math import prod, sqrt
+from math import ceil, prod, sqrt
 from operator import itemgetter
 from pathlib import Path
+
+
+def day_08(file_path):
+    # Preparation
+    with open(file_path, "r") as file:
+        line = next(file)
+        SEED = line.split(": ")[1].strip()
+        PWD_START = int(next(file).split(": ")[1])
+        LEN = int(next(file).split(": ")[1])
+
+    # Produce first 10_000 characters (mainly of 2. part)
+    string = SEED
+    start, length = 0, 1
+    while len(string) <= 10_000:
+        string += string[start : start + length][::-1]
+        start += 1
+        length += 1
+
+    # Part 1: straight forward
+    solution_1 = string[PWD_START - 1: PWD_START - 1 + LEN]
+    print(f" 1.) {solution_1}")
+    assert solution_1 == "qvbdtwnjwqjdtwqv"
+
+    START = len(SEED) - 1
+
+    def step(i):
+        if i <= START:
+            return 0
+        return ceil((-1 + sqrt(1 + 8 * (i - START))) / 2)
+
+    # Part 2: work back from endpoint
+    chars = []
+    for d in range(LEN):
+        i = 100_000_000_000_000 + PWD_START + d
+        while i > 10_000:
+            n = step(i)
+            upper = START + n * (n + 1) // 2
+            lower = upper - n + 1
+            i = n + upper - i
+        chars.append(string[i])
+    solution_2 = "".join(chars)
+    print(f" 2.) {solution_2}")
+    assert solution_2 == "vbwtwnjvbdtqwnjv"
 
 
 def day_07(file_path):
     # Preparation
     with open(file_path, "r") as file:
-        instructions = file.read()
-    ATS, INSTRUCTIONS = {}, []
-    for line in instructions.splitlines():
+        lines = file.read()
+    ATS, instructions, variables = {}, [], set()
+    for line in lines.splitlines():
         point, _, *rest = line.split()
         if rest[0] == "at":
             ATS[point] = tuple(map(int, rest[-1].split(",")))
+            variables.add(point)
         elif rest[0] == "between":
-            INSTRUCTIONS.append(("between", point, rest[1], rest[3]))
+            p1, p2 = rest[1], rest[3]
+            instructions.append(("between", point, p1, p2))
+            variables.update(instructions[-1][1:])
         elif rest[-2] == "from":
             p_from, (dx, dy) = rest[-1], map(int, rest[0].split(","))
-            INSTRUCTIONS.append(("from", point, p_from, dx, dy))
-        else:
-            print("Ups!")
+            instructions.append(("from", point, p_from, dx, dy))
+            variables.update(instructions[-1][1:3])
+    INSTRUCTIONS = tuple(instructions)
 
-    # Part 1
-    ats = dict(ATS)
-    instructions = list(INSTRUCTIONS)
-    while "SHOVEL" not in ats:
-        new_instructions = []
-        for instr in INSTRUCTIONS:
-            switch, *rest = instr
-            match switch:
-                case "between":
-                    p_between, p1, p2 = rest
-                    if p1 in ats and p2 in ats:
-                        (x1, y1), (x2, y2) = ats[p1], ats[p2]
-                        ats[p_between] = (x1 + x2) // 2, (y1 + y2) // 2
-                    elif p_between in ats and p1 in ats:
-                        (x1, y1), (x2, y2) = ats[p1], ats[p_between]
-                        ats[p2] = x2 + (x2 - x1), y2 + (y2 - y1)
-                    elif p_between in ats and p2 in ats:
-                        (x1, y1), (x2, y2) = ats[p_between], ats[p2]
-                        ats[p1] = x1 - (x2 - x1), y1 - (y2 - y1)
-                    else:
-                        new_instructions.append(instr)
-                case "from":
-                    p_to, p_from, dx, dy = rest
-                    if p_from in ats:
-                        x, y = ats[p_from]
-                        ats[p_to] = x + dx, y + dy
-                    elif p_to in ats:
-                        x, y = ats[p_to]
-                        ats[p_from] = x - dx, y - dy
-                    else:
-                        new_instructions.append(instr)
-                case _:
-                    print("Ups!")
-        instructions = new_instructions
-
-    solution = str(ats["SHOVEL"])[1:-1].replace(" ", "")
-    print(f" 1.) {solution}")
-    assert solution == "19811,18879"
-
-    # Part 2 (with SymPy)
-    variables = set(ATS)
-    instructions = list(INSTRUCTIONS)
-    for instr in instructions:
-        switch, *rest = instr
-        match switch:
-            case "between":
-                variables.update(rest)
-            case "from":
-                variables.update(rest[:2])
-            case _:
-                print("Ups!")
-
-    from sympy import symbols, Matrix
+    from sympy import symbols
     from sympy.solvers.solveset import linsolve
 
     variables = {var: n for n, var in enumerate(sorted(variables))}
-    syms = [symbols(f"{var}_{sub}") for var in variables for sub in ("x", "y")]
+    syms = tuple(symbols(f"{var}_{sub}") for var in variables for sub in ("x", "y"))
     equations = []
     for instr in instructions:
         switch, *rest = instr
@@ -105,10 +105,13 @@ def day_07(file_path):
         equations.append(syms[i] - x)
         equations.append(syms[i + 1] - y)
 
-    solutions = linsolve(equations, syms).args[0]
-    solution = f"{solutions[-2]},{solutions[-1]}"
-    print(f" 2.) {solution}")
-    assert solution == "16335,17193"
+    solutions = dict(zip(syms, linsolve(equations, syms).args[0]))
+    solution_1 = f"{solutions[symbols('SHOVEL_x')]},{solutions[symbols('SHOVEL_y')]}"
+    print(f" 1.) {solution_1}")
+    assert solution_1 == "19811,18879"
+    solution_2 = f"{solutions[symbols('X_x')]},{solutions[symbols('X_y')]}"
+    print(f" 2.) {solution_2}")
+    assert solution_2 == "16335,17193"
 
 
 def day_06(file_path):
@@ -399,7 +402,7 @@ def day_01(file_path):
     assert solution == 201179790
 
 
-DAYS = day_01, day_02, day_03, day_04, day_05, day_06, day_07
+DAYS = day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08
 
 
 if __name__ == "__main__":
