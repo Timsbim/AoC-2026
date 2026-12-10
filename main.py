@@ -43,7 +43,7 @@ def day_08(file_path):
             #        => 0 <= 2 * (START - i) + n + n * n
             #        => 0 <= [-1 + sqrt(b + 8 (i - START)] / 2
             n = ceil((-1 + sqrt(1 + 8 * (i - START))) / 2)
-            i = START + (n * (n + 1) // 2) + (n - i - 1)
+            i = START + n + ((n * (n + 1) // 2) - i - 1)  # Step back
         chars.append(string[i])
     solution_2 = "".join(chars)
     print(f" 2.) {solution_2}")
