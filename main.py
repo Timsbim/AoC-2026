@@ -115,7 +115,7 @@ def day_10(file_path):
 
 
 def day_09(file_path):
-    print("Still too messy")
+    print("Still working on part 2")
 
 
 def day_08(file_path):
