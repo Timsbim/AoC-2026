@@ -5,11 +5,117 @@
 # ]
 # ///
 from collections import Counter
-from functools import reduce
+from functools import partial, reduce
 from itertools import cycle, product
-from math import ceil, prod, sqrt
-from operator import itemgetter
+from math import ceil, prod, sqrt, inf
+from operator import itemgetter, add, sub, gt, lt
 from pathlib import Path
+
+
+def day_11(file_path):
+    # Preparation
+    with open(file_path, "r") as file:
+        LINES = file.read().splitlines()
+
+    # Part 1
+    instructions = []
+    for line in LINES:
+        parts = line.split()[2:]
+        match (len(parts), parts[1]):
+            case (3, "+"): func = partial(add, int(parts[2])),
+            case (3, "-"): func = partial(sub, int(parts[0])),
+            case (7, "+"):
+                c0, c1 = int(parts[2]), int(parts[-1])
+                op = partial(add, c0)
+                match parts[-2]:
+                    case "<": func = op, partial(gt, c1)
+                    case ">": func = op, partial(lt, c1)
+            case (7, "-"):
+                c0, c1 = int(parts[0]), int(parts[-1])
+                op = partial(sub, c0)
+                match parts[-2]:
+                    case "<": func = op, partial(gt, c1)
+                    case ">": func = op, partial(lt, c1)
+        instructions.append(func)
+
+    acc = 2026
+    for instruction in instructions:
+        if len(instruction) == 1:
+            acc = instruction[0](acc)
+        elif instruction[1](acc):
+            acc = instruction[0](acc)
+
+    solution = acc
+    print(f" 1.) {solution}")
+    assert solution == 5227723
+
+    # Part 2: interval mapping
+    intervals = {(-inf, inf): 1}
+    for line in LINES:
+        parts = line.split()[2:]
+        new_intervals = Counter()
+        match (len(parts), parts[1]):
+            case (3, "+"):
+                c = int(parts[2])
+                for (a, b), n in intervals.items():
+                    new_intervals[a + c, b + c] += n
+            case (3, "-"):
+                c = int(parts[0])
+                for (a, b), n in intervals.items():
+                    new_intervals[c - b, c - a] += n
+            case (7, "+"):
+                c0, c1 = int(parts[2]), int(parts[-1])
+                if parts[-2] == "<":
+                    for (a, b), n in intervals.items():
+                        if a < c1 < b:
+                            new_intervals[a + c0, c1 + c0] += n
+                            new_intervals[c1 - 1, b] += n
+                        elif b <= c1:
+                            new_intervals[a + c0, b + c0] += n
+                        else:
+                            new_intervals[a, b] += n
+                else:
+                    for (a, b), n in intervals.items():
+                        if a < c1 < b:
+                            new_intervals[a, c1 + 1] += n
+                            new_intervals[c1 + c0, b + c0] += n
+                        elif c1 <= a:
+                            new_intervals[a + c0, b + c0] += n
+                        else:
+                            new_intervals[a, b] += n
+            case (7, "-"):
+                c0, c1 = int(parts[0]), int(parts[-1])
+                if parts[-2] == "<":
+                    for (a, b), n in intervals.items():
+                        if a < c1 < b:
+                            new_intervals[c0 - c1, c0 - a] += n
+                            new_intervals[c1 - 1, b] += n
+                        elif b <= c1:
+                            new_intervals[c0 - b, c0 - a] += n
+                        else:
+                            new_intervals[a, b] += n
+                else:
+                    for (a, b), n in intervals.items():
+                        if a < c1 < b:
+                            new_intervals[a, c1 + 1] += n
+                            new_intervals[c0 - b, c0 - c1] += n
+                        elif c1 <= a:
+                            new_intervals[c0 - b, c0 - a] += n
+                        else:
+                            new_intervals[a, b] += n
+        intervals = new_intervals
+
+    solution = sum(n for (a, b), n in intervals.items() if a < 2026 < b)
+    print(f" 2.) {solution}")
+    assert solution == 165854596323440
+
+
+def day_10(file_path):
+    print("Still too messy")
+
+
+def day_09(file_path):
+    print("Still too messy")
 
 
 def day_08(file_path):
@@ -397,7 +503,7 @@ def day_01(file_path):
     assert solution == 201179790
 
 
-DAYS = day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08
+DAYS = day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08, day_09, day_10, day_11
 
 
 if __name__ == "__main__":
