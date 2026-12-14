@@ -12,6 +12,10 @@ from operator import itemgetter, add, sub, gt, lt
 from pathlib import Path
 
 
+def day_12(file_path):
+    print("Still under construction")
+
+
 def day_11(file_path):
     # Preparation
     with open(file_path, "r") as file:
@@ -115,7 +119,166 @@ def day_10(file_path):
 
 
 def day_09(file_path):
-    print("Still working on part 2")
+    # Preparation
+    with open(file_path, "r") as file:
+        MAINBOARD = file.read().splitlines()
+    ROWS, COLS = len(MAINBOARD), len(MAINBOARD[0])
+
+    # Constants
+    TIMES = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
+    UP, DOWN, LEFT, RIGHT = (-1, 0), (1, 0), (0, -1), (0, 1)
+    MAP = {
+        "|": (UP, DOWN), (UP, DOWN): "|", (DOWN, UP): "|",
+        "J": (UP, LEFT), (UP, LEFT): "J", (LEFT, UP): "J",
+        "L": (UP, RIGHT), (UP, RIGHT): "L", (RIGHT, UP): "L",
+        "7": (DOWN, LEFT), (DOWN, LEFT): "7", (LEFT, DOWN): "7",
+        "F": (DOWN, RIGHT), (DOWN, RIGHT): "F", (RIGHT, DOWN): "F",
+        "-": (LEFT, RIGHT), (LEFT, RIGHT): "-", (RIGHT, LEFT): "-",
+    }
+
+    # Helper functions
+
+    def timing(graph):
+        time = 0
+        for (r0, c0), ns in graph.items():
+            if len(ns) > 1:
+                factor = 1 + r0 + c0 * 1_000
+                t = TIMES[MAP[tuple((r1 - r0, c1 - c0) for r1, c1 in ns)]]
+                time += t * factor
+
+        return time
+
+
+    def move(p0, p1):
+        return p0[0] + p1[0], p0[1] + p1[1]
+
+
+    def propose(graph, p):
+        if len(graph[p]) > 1:  # Already set
+            return ()
+        # {"|", "J", "L", "7", "F", "-"}
+        pieces = {
+            (UP, DOWN),
+            (UP, LEFT), (UP, RIGHT),
+            (DOWN, LEFT), (DOWN, RIGHT),
+            (LEFT, RIGHT)
+        }
+        q = move(p, UP)  # UP
+        if (node := graph.get(q)) is None or len(node) > 1:
+            if node is None or p not in graph[q]: # Block => exclude |JL
+                pieces.difference_update(((UP, DOWN), (UP, LEFT), (UP, RIGHT)))
+            else:  # => exclude 7F-
+                pieces.difference_update(((DOWN, LEFT), (DOWN, RIGHT), (LEFT, RIGHT)))
+        q = move(p, DOWN)  # DOWN
+        if (node := graph.get(q)) is None or len(node) > 1:
+            if node is None or p not in graph[q]: # Block => exclude |7F
+                pieces.difference_update(((UP, DOWN), (DOWN, LEFT), (DOWN, RIGHT)))
+            else:  # => exclude JL-
+                pieces.difference_update(((UP, LEFT), (UP, RIGHT), (LEFT, RIGHT)))
+        q = move(p, LEFT)  # LEFT
+        if (node := graph.get(q)) is None or len(node) > 1:
+            if node is None or p not in graph[q]: # Block => exclude J7-
+                pieces.difference_update(((UP, LEFT), (DOWN, LEFT), (LEFT, RIGHT)))
+            else:  # => exclude |FL
+                pieces.difference_update(((UP, DOWN), (UP, RIGHT), (DOWN, RIGHT)))
+        q = move(p, RIGHT)  # RIGHT
+        if (node := graph.get(q)) is None or len(node) > 1:
+            if node is None or p not in graph[q]: # Block => exclude LF-
+                pieces.difference_update(((UP, RIGHT), (DOWN, RIGHT), (LEFT, RIGHT)))
+            else:  # => exclude |J7
+                pieces.difference_update(((UP, DOWN), (UP, LEFT), (DOWN, LEFT)))
+
+        return tuple(pieces)
+
+
+    def fill(graph):
+        holes = {p for p, ns in graph.items() if len(ns) <= 1}
+        while True:
+            removed = set()
+            for p in holes:
+                if len(proposal := propose(graph, p)) == 1:
+                    drc0, drc1 = proposal[0]
+                    q0, q1 = move(p, drc0), move(p, drc1)
+                    graph[p].update((q0, q1))
+                    graph[q0].add(p)
+                    graph[q1].add(p)
+                    removed.add(p)
+            if len(removed) == 0:
+                break
+            holes -= removed
+
+
+    def build_paths(graph):
+        paths = []
+        starts = {p for p, ns in graph.items() if len(ns) == 1}
+        while starts:
+            path = [starts.pop()]
+            while (p0 := path[-1]) in graph:
+                for p1 in graph[p0]:
+                    if p1 not in path:
+                        path.append(p1)
+                        starts.discard(p1)
+                        break
+                else:
+                    break
+            paths.append(path)
+
+        return tuple((path[0], path[-1], len(path)) for path in paths)
+
+    # Solution
+
+    # Built the base graph based on the mainboard
+    graph = {}
+    for r, row in enumerate(MAINBOARD):
+        for c, ch in enumerate(row):
+            p = r, c
+            match ch:
+                case "#": continue
+                case ".":
+                    graph.setdefault(p, set())
+                    continue
+                case "|": q0, q1 = move(p, UP), move(p, DOWN)
+                case "J": q0, q1 = move(p, UP), move(p, LEFT)
+                case "L": q0, q1 = move(p, UP), move(p, RIGHT)
+                case "7": q0, q1 = move(p, DOWN), move(p, LEFT)
+                case "F": q0, q1 = move(p, DOWN), move(p, RIGHT)
+                case "-": q0, q1 = move(p, LEFT), move(p, RIGHT)
+            graph.setdefault(p, set()).update((q0, q1))
+            graph.setdefault(q0, set()).add(p)
+            graph.setdefault(q1, set()).add(p)
+
+    # First mandatory hole filling => solution of part 1
+    fill(graph)
+    solution_1 = timing(graph)
+
+    # Reduce paths until only one is remaining => solution of part 2
+    paths = build_paths(graph)
+    while len(paths) > 1:
+        ends = dict(
+            pair
+            for path in paths
+            for pair in ((path[0], path[1]), (path[1], path[0]))
+        )
+        for p in ends:
+            proposal = propose(graph, p)
+            take = []
+            for drc0, drc1 in proposal:
+                p0, p1 = move(p, drc0), move(p, drc1)
+                if p0 != ends[p] and p1 != ends[p]:
+                    take.append((p0, p1))
+            if len(take) == 1:
+                p0, p1 = take.pop()
+                graph[p].update((p0, p1))
+                graph.setdefault(p0, set()).add(p)
+                graph.setdefault(p1, set()).add(p)
+        fill(graph)
+        paths = build_paths(graph)  # Todo: paths don't have to be rebuilt from scratch
+    solution_2 = timing(graph)
+
+    print(f" 1.) {solution_1}")
+    assert solution_1 == 8091056495
+    print(f" 2.) {solution_2}")
+    assert solution_2 == 8792628563
 
 
 def day_08(file_path):
@@ -503,7 +666,20 @@ def day_01(file_path):
     assert solution == 201179790
 
 
-DAYS = day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08, day_09, day_10, day_11
+DAYS = (
+    day_01,
+    day_02,
+    day_03,
+    day_04,
+    day_05,
+    day_06,
+    day_07,
+    day_08,
+    day_09,
+    day_10,
+    day_11,
+    day_12
+)
 
 
 if __name__ == "__main__":
