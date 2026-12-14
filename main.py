@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 def day_12(file_path):
-    print("Still under construction")
+    print(" Still under construction :(")
 
 
 def day_11(file_path):
@@ -115,11 +115,13 @@ def day_11(file_path):
 
 
 def day_10(file_path):
-    print("Still too messy")
+    print(" Still too messy :(")
 
 
 def day_09(file_path):
     # Preparation
+
+    # Reading input
     with open(file_path, "r") as file:
         MAINBOARD = file.read().splitlines()
     ROWS, COLS = len(MAINBOARD), len(MAINBOARD[0])
@@ -141,10 +143,10 @@ def day_09(file_path):
     def timing(graph):
         time = 0
         for (r0, c0), ns in graph.items():
-            if len(ns) > 1:
-                factor = 1 + r0 + c0 * 1_000
-                t = TIMES[MAP[tuple((r1 - r0, c1 - c0) for r1, c1 in ns)]]
-                time += t * factor
+            if len(ns) <= 1:
+                continue
+            m = 1 + r0 + c0 * 1_000
+            time += TIMES[MAP[tuple((r1 - r0, c1 - c0) for r1, c1 in ns)]] * m
 
         return time
 
