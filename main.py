@@ -1,9 +1,3 @@
-# /// script
-# requires-python = ">=3.15"
-# dependencies = [
-#     "sympy>=1.14.0",
-# ]
-# ///
 import heapq
 from collections import Counter
 from functools import partial, reduce
@@ -527,15 +521,16 @@ def day_08(file_path):
 
 
 def day_07(file_path):
-    # Preparation
+    # Reading input
     with open(file_path, "r") as file:
         lines = file.read()
+
+    # Build base for setting up system of linear equations based on instructions
     ATS, instructions, variables = {}, [], set()
     for line in lines.splitlines():
         point, _, *rest = line.split()
         if rest[0] == "at":
             ATS[point] = tuple(map(int, rest[-1].split(",")))
-            variables.add(point)
         elif rest[0] == "between":
             p1, p2 = rest[1], rest[3]
             instructions.append(("between", point, p1, p2))
@@ -545,42 +540,96 @@ def day_07(file_path):
             instructions.append(("from", point, p_from, dx, dy))
             variables.update(instructions[-1][1:3])
     INSTRUCTIONS = tuple(instructions)
+    variables.difference_update(ATS)
+    VARIABLES = tuple(sorted(ATS) + sorted(variables))
+    POSITIONS = {var: 2 * i for i, var in enumerate(VARIABLES)}
 
-    from sympy import symbols
-    from sympy.solvers.solveset import linsolve
-
-    variables = {var: n for n, var in enumerate(sorted(variables))}
-    syms = tuple(symbols(f"{var}_{sub}") for var in variables for sub in ("x", "y"))
-    equations = []
-    for instr in instructions:
-        switch, *rest = instr
+    # Build augmented matrix A|b: system of linear equations from the instructions
+    num_cols = 2 * len(VARIABLES) + 1  # 2 entries for x & y parts of variables and 1 for constant
+    matrix = []
+    for i, var in enumerate(VARIABLES):  # First the already set variables
+        if i == len(ATS):
+            break
+        pos = ATS[var]
+        i *= 2
+        for di in 0, 1:  # One row for x- and one for y-component
+            row = [0 for _ in range(num_cols)]
+            row[i + di], row[-1] = 1, pos[di]
+            matrix.append(row)
+    for instruction in INSTRUCTIONS:  # Then equations from instructions
+        switch, *rest = instruction
         match switch:
-            case "between":
+            case "between":  # p1 + p2 = 2 * p_between => p1 - 2 * p_between + p2 = 0
                 p_between, p1, p2 = rest
-                if p_between in variables and p1 in variables and p2 in variables:
-                    i_inbetween = 2 * variables[p_between]
-                    i1, i2 = 2 * variables[p1], 2 * variables[p2]
-                    equations.append(2 * syms[i_inbetween] - syms[i1] - syms[i2])
-                    equations.append(2 * syms[i_inbetween + 1] - syms[i1 + 1] - syms[i2 + 1])
-            case "from":
-                p_to, p_from, dx, dy = rest
-                if p_to in variables and p_from in variables:
-                    i_to, i_from = 2 * variables[p_to], 2 * variables[p_from]
-                    equations.append(syms[i_to] - syms[i_from] - dx)
-                    equations.append(syms[i_to + 1] - syms[i_from + 1] - dy)
-            case _:
-                print("Ups!")
-    for p in ATS:
-        i = 2 * variables[p]
-        x, y = ATS[p]
-        equations.append(syms[i] - x)
-        equations.append(syms[i + 1] - y)
+                i_between, i1, i2 = POSITIONS[p_between], POSITIONS[p1], POSITIONS[p2]
+                for di in 0, 1:  # One row for x- and one for y-component
+                    row = [0 for _ in range(num_cols)]
+                    row[i1 + di], row[i_between + di], row[i2 + di] = 1, -2, 1
+                    matrix.append(row)
+            case "from":  # p_to = p_from + (dx, dy) => p_to - p_from = (dx, dy)
+                p_to, p_from, *dxy = rest
+                i_to, i_from = POSITIONS[p_to], POSITIONS[p_from]
+                for di in 0, 1:  # One row for x- and one for y-component
+                    row = [0 for _ in range(num_cols)]
+                    row[i_to + di], row[i_from + di], row[-1] = 1, -1, dxy[di]
+                    matrix.append(row)
 
-    solutions = dict(zip(syms, linsolve(equations, syms).args[0]))
-    solution_1 = f"{solutions[symbols('SHOVEL_x')]},{solutions[symbols('SHOVEL_y')]}"
+    # Gauss eleimination
+    pr = 0
+    for pc in range(2 * len(VARIABLES)):  # Pivot column
+        for r in range(pr, len(matrix)):  # Find pivot row
+            if (n := matrix[r][pc]) == 0:
+                continue
+            if r > pr:  # If pivot row comes after current pivot row index: swap rows
+                buf = matrix[pr].copy()
+                matrix[pr] = matrix[r]
+                matrix[r] = buf
+            if n != 1:  # If pivot item isn't 1 then normalize pivot row
+                for j in range(pc, num_cols):
+                    matrix[pr][j] /= n
+            for r in range(len(matrix)):  # Eliminate item in pivot column
+                if r == pr:
+                    continue
+                if (n := matrix[r][pc]) != 0:
+                    for j in range(pc, num_cols):
+                        matrix[r][j] -= n * matrix[pr][j]
+            pr += 1
+            break
+        if pr == len(matrix):
+            break
+
+    # Solving equations as far as possible
+    solved = {
+        j: n
+        for i, var in enumerate(VARIABLES[:len(ATS)])
+        for j, n in zip((2 * i, 2 * i + 1), ATS[var])
+    }
+    while True:
+        num_solved = len(solved)
+        for r in range(2 * len(ATS), len(matrix)):
+            count = 0
+            for c in range(r, num_cols - 1):
+                if matrix[r][c] != 0 and c not in solved:
+                    count += 1
+                    if count == 1:
+                        c_first = c
+                    elif count == 2:
+                        break
+            if count == 1:
+                lhs = sum(
+                    matrix[r][c] * solved[c]
+                    for c in range(r, num_cols - 1)
+                    if c != c_first and c in solved
+                )
+                solved[c_first] = (matrix[r][-1] - lhs) / matrix[r][c_first]
+        if num_solved == len(solved):
+            break
+
+    i_shovel, i_X = POSITIONS["SHOVEL"], POSITIONS["X"]
+    solution_1 = f"{solved[i_shovel]:.0f},{solved[i_shovel + 1]:.0f}"
     print(f" 1.) {solution_1}")
     assert solution_1 == "19811,18879"
-    solution_2 = f"{solutions[symbols('X_x')]},{solutions[symbols('X_y')]}"
+    solution_2 = f"{solved[i_X]:.0f},{solved[i_X + 1]:.0f}"
     print(f" 2.) {solution_2}")
     assert solution_2 == "16335,17193"
 
