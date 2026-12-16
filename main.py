@@ -230,7 +230,110 @@ def day_11(file_path):
 
 
 def day_10(file_path):
-    print(" Still too messy :(")
+    # Preparation
+    with open(file_path, "r") as file:
+        BLOCKS = file.read().split("\n\n")
+
+    # Constants
+
+    DRC = (0, -1), (-1, 0), (0, 1), (1, 0)
+
+    # Helper functions
+
+
+    def distances(graph, start):
+        """ Essentially Djikstra """
+        dists, heap, on_heap = {start: 0}, [(0, start)], {start}
+        heapq.heapify(heap)
+        while heap:
+            _, current = heapq.heappop(heap)
+            on_heap.remove(current)
+            for neighbor in graph[current]:
+                dist = dists.get(current, inf) + 1
+                if dist < dists.get(neighbor, inf):
+                    dists[neighbor] = dist
+                    if neighbor not in on_heap:
+                        heapq.heappush(heap, (dist, neighbor))
+                        on_heap.add(neighbor)
+
+        return dists
+
+
+    def neighbors(graphs, ps):
+        for dr, dc in DRC:
+            qs = tuple(
+                q if (q := (r + dr, c + dc)) in graph[r, c] else (r, c)
+                for (r, c), graph in zip(ps, graphs)
+            )
+            if qs != ps:
+                yield qs
+
+
+    def guess(shelter_dists, ps):
+        return max(sds[p] for sds, p in zip(shelter_dists, ps))
+
+
+    def multi_distance(graphs, start, end, heuristic):
+        """ Essentially A* with max individual distance from shelter as heuristic """
+        ns = partial(neighbors, graphs)
+        dists, heap, on_heap = {start: 0}, [(heuristic(start), start)], {start}
+        heapq.heapify(heap)
+        while heap:
+            _, current = heapq.heappop(heap)
+            if current == end:
+                return dists[end]
+            on_heap.remove(current)
+            for neighbor in ns(current):
+                dist = dists.get(current, inf) + 1
+                if dist < dists.get(neighbor, inf):
+                    dists[neighbor] = dist
+                    if neighbor not in on_heap:
+                        dist += guess(neighbor)
+                        heapq.heappush(heap, (dist, neighbor))
+                        on_heap.add(neighbor)
+
+
+    # Build the regions
+    regions = []
+    for block in BLOCKS:
+        block = block.splitlines()
+        num_parts = block[1].count("@")
+        len_part = (len(block[0]) - 1) // num_parts
+        graphs = []
+        for start in range(1, len(block[0]), len_part):
+            tiles = set()
+            for r, row in enumerate(block[1:-1]):
+                for c, ch in enumerate(row[start:start+len_part]):
+                    if ch != "#":
+                        tiles.add((r, c))
+            graph = {}
+            for p in tiles:
+                r, c = p
+                for dr, dc in DRC:
+                    q = r + dr, c + dc
+                    if q in tiles:
+                        graph.setdefault(p, set()).add(q)
+            graphs.append(graph)
+        regions.append(((len_part - 2, len_part - 2), tuple(graphs)))
+    regions = tuple(regions)
+
+    # Determine individual distances from shelter
+    shelter_dists = tuple(
+        tuple(distances(g, shelter) for g in gs)
+        for shelter, gs in regions
+    )
+    solution_1 = prod(sum(ds[0, 0] for ds in sds) for sds in shelter_dists)
+    print(f" 1) {solution_1}")
+    assert solution_1 == 63951003648
+
+    # Dertermin mulit-distance
+    solution_2 = 1
+    for (shelter, gs), sds in zip(regions, shelter_dists):
+        start = tuple((0, 0) for _ in range(len(gs)))
+        end = tuple(shelter for _ in range(len(gs)))
+        solution_2 *= multi_distance(gs, start, end, partial(heuristic, sds))
+    print(f" 2) {solution_2}")
+    assert solution_2 == 1214024760
 
 
 def day_09(file_path):
