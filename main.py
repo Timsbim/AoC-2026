@@ -58,7 +58,6 @@ def day_12(file_path):
 
         return graph, weights
 
-
     def Djikstra(graph, weights, start):
         dists = {start: 0}
         if start not in graph:
@@ -78,7 +77,6 @@ def day_12(file_path):
                         on_heap.add(neighbor)
 
         return dists
-
 
     def distance(graph, weights, first=False):
         dim = (DIM - 1) // 2 if first else DIM
@@ -102,7 +100,6 @@ def day_12(file_path):
                     dists[p0, p1] = dists[p1, p0] = ds[end] + OFFSET
 
         return dists
-
 
     # Part 1: only part on day 12
     cs = {}
@@ -240,7 +237,6 @@ def day_10(file_path):
 
     # Helper functions
 
-
     def distances(graph, start):
         """ Essentially Djikstra """
         dists, heap, on_heap = {start: 0}, [(0, start)], {start}
@@ -258,7 +254,6 @@ def day_10(file_path):
 
         return dists
 
-
     def neighbors(graphs, ps):
         for dr, dc in DRC:
             qs = tuple(
@@ -268,15 +263,13 @@ def day_10(file_path):
             if qs != ps:
                 yield qs
 
-
     def guess(shelter_dists, ps):
         return max(sds[p] for sds, p in zip(shelter_dists, ps))
 
-
-    def multi_distance(graphs, start, end, heuristic):
+    def multi_distance(graphs, start, end, guess):
         """ Essentially A* with max individual distance from shelter as heuristic """
         ns = partial(neighbors, graphs)
-        dists, heap, on_heap = {start: 0}, [(heuristic(start), start)], {start}
+        dists, heap, on_heap = {start: 0}, [(guess(start), start)], {start}
         heapq.heapify(heap)
         while heap:
             _, current = heapq.heappop(heap)
@@ -291,7 +284,6 @@ def day_10(file_path):
                         dist += guess(neighbor)
                         heapq.heappush(heap, (dist, neighbor))
                         on_heap.add(neighbor)
-
 
     # Build the regions
     regions = []
@@ -317,7 +309,7 @@ def day_10(file_path):
         regions.append(((len_part - 2, len_part - 2), tuple(graphs)))
     regions = tuple(regions)
 
-    # Determine individual distances from shelter
+    # Part 1: determine individual distances from shelter
     shelter_dists = tuple(
         tuple(distances(g, shelter) for g in gs)
         for shelter, gs in regions
@@ -326,12 +318,12 @@ def day_10(file_path):
     print(f" 1) {solution_1}")
     assert solution_1 == 63951003648
 
-    # Dertermin mulit-distance
+    # Part 2: dertermine mulit-distance
     solution_2 = 1
     for (shelter, gs), sds in zip(regions, shelter_dists):
         start = tuple((0, 0) for _ in range(len(gs)))
         end = tuple(shelter for _ in range(len(gs)))
-        solution_2 *= multi_distance(gs, start, end, partial(heuristic, sds))
+        solution_2 *= multi_distance(gs, start, end, partial(guess, sds))
     print(f" 2) {solution_2}")
     assert solution_2 == 1214024760
 
@@ -368,10 +360,8 @@ def day_09(file_path):
 
         return time
 
-
     def move(p0, p1):
         return p0[0] + p1[0], p0[1] + p1[1]
-
 
     def propose(graph, p):
         if len(graph[p]) > 1:  # Already set
@@ -410,7 +400,6 @@ def day_09(file_path):
 
         return tuple(pieces)
 
-
     def fill(graph):
         holes = {p for p, ns in graph.items() if len(ns) <= 1}
         while True:
@@ -426,7 +415,6 @@ def day_09(file_path):
             if len(removed) == 0:
                 break
             holes -= removed
-
 
     def build_paths(graph):
         paths = []
@@ -467,11 +455,13 @@ def day_09(file_path):
             graph.setdefault(q0, set()).add(p)
             graph.setdefault(q1, set()).add(p)
 
-    # First mandatory hole filling => solution of part 1
+    # Part 1: first mandatory hole filling
     fill(graph)
     solution_1 = timing(graph)
+    print(f" 1.) {solution_1}")
+    assert solution_1 == 8091056495
 
-    # Reduce paths until only one is remaining => solution of part 2
+    # Part 2: reduce paths until only one is remaining => solution of part 2
     paths = build_paths(graph)
     while len(paths) > 1:
         ends = dict(
@@ -493,10 +483,8 @@ def day_09(file_path):
                 graph.setdefault(p1, set()).add(p)
         fill(graph)
         paths = build_paths(graph)  # Todo: paths don't have to be rebuilt from scratch
-    solution_2 = timing(graph)
 
-    print(f" 1.) {solution_1}")
-    assert solution_1 == 8091056495
+    solution_2 = timing(graph)
     print(f" 2.) {solution_2}")
     assert solution_2 == 8792628563
 
