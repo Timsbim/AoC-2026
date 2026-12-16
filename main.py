@@ -4,6 +4,7 @@
 #     "sympy>=1.14.0",
 # ]
 # ///
+import heapq
 from collections import Counter
 from functools import partial, reduce
 from itertools import cycle, product
@@ -13,7 +14,121 @@ from pathlib import Path
 
 
 def day_12(file_path):
-    print(" Still under construction :(")
+    # Preparation
+
+    # Reading input
+    with open(file_path, "r") as file:
+        rooms = [
+            room.split("\n\n")[:3]
+            for room in file
+                .read()
+                .translate({ord('"'): None, ord(":"): None})
+                .lstrip("Room ")
+                .split("Room ")
+        ]
+    ROOMS = {
+        name: {
+            "recursive": tuple(recursive.splitlines()),
+            "mundane": tuple(mundane.splitlines()),
+        }
+        for name, recursive, mundane in rooms
+    }
+
+    # Constants
+    DIM = 19
+    MID = DIM // 2
+
+    # Helper functions
+
+    def get_mundane_graph(mundane):
+        ns = {
+            (r - 1, c - 1)
+            for r, row in enumerate(mundane)
+            for c, ch in enumerate(row) if ch == "."
+        }
+        graph, weights = {}, {}
+        for n0 in ns:
+            graph.setdefault(n0, set())
+            r0, c0 = n0
+            for dr, dc in (0, -1), (-1, 0), (0, 1), (1, 0):
+                n1 = r0 + dr, c0 + dc
+                if n1 in ns:
+                    graph[n0].add(n1)
+                    weights[n0, n1] = 1
+
+        return graph, weights
+
+
+    def Djikstra(graph, weights, start):
+        dists = {start: 0}
+        if start not in graph:
+            print(f"{start} not in graph")
+            return dists
+        heap, on_heap = [(0, start)], {start}
+        heapq.heapify(heap)
+        while heap:
+            _, current = heapq.heappop(heap)
+            on_heap.remove(current)
+            for neighbor in graph[current]:
+                dist = dists.get(current, inf) + weights[current, neighbor]
+                if dist < dists.get(neighbor, inf):
+                    dists[neighbor] = dist
+                    if neighbor not in on_heap:
+                        heapq.heappush(heap, (dist, neighbor))
+                        on_heap.add(neighbor)
+
+        return dists
+
+
+    def distance(graph, weights, first=False):
+        dim = (DIM - 1) // 2 if first else DIM
+        OFFSET = 1 if first else 0
+        START, MID, END = -1, dim - 1, 2 * dim - 1
+        MAP = {START: -1, MID: 0, END: 1}
+
+        def center(node):
+            return MAP[node[0]], MAP[node[1]]
+
+        dists = {}
+        points = {n for n in graph if n[0] in (START, END) or n[1] in (START, END)}
+        while points:
+            ds = Djikstra(graph, weights, (start := points.pop()))
+            del ds[start]
+            if not ds:
+                continue
+            for end in points:
+                if end in ds:
+                    p0, p1 = center(start), center(end)
+                    dists[p0, p1] = dists[p1, p0] = ds[end] + OFFSET
+
+        return dists
+
+
+    # Part 1: only part on day 12
+    cs = {}
+    for name, maps in ROOMS.items():
+        graph, weights = get_mundane_graph(maps["mundane"])
+        cs[name] = distance(graph, weights, first=True)
+    for n in range(9):
+        cs_next = {}
+        for name in ROOMS:
+            graph, weights = {}, {}
+            r = 0
+            for row in ROOMS[name]["recursive"]:
+                c = 0
+                for name_rec in row:
+                    for ((dr0, dc0), (dr1, dc1)), d in cs[name_rec].items():
+                        p0, p1 = (r + dr0, c + dc0), (r + dr1, c + dc1)
+                        graph.setdefault(p0, set()).add(p1)
+                        weights[p0, p1] = d
+                    c += 2
+                r += 2
+            cs_next[name] = distance(graph, weights)
+        cs = cs_next
+
+    solution = cs["T"][(0, -1), (0, 1)] - 1
+    print(f" 1.) {solution}")
+    assert solution == 951767742853854
 
 
 def day_11(file_path):
