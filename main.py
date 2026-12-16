@@ -232,7 +232,6 @@ def day_10(file_path):
         BLOCKS = file.read().split("\n\n")
 
     # Constants
-
     DRC = (0, -1), (-1, 0), (0, 1), (1, 0)
 
     # Helper functions
@@ -589,6 +588,22 @@ def day_07(file_path):
 def day_06(file_path):
     # Preparation
 
+    # Reading input
+    with open(file_path, "r") as file:
+        lines = file.read().splitlines()
+    GRAPH = {}
+    for line in lines:
+        light, connects = line.split("-")
+        light, connects = int(light), list(map(int, connects.split(",")))
+        base = GRAPH.setdefault(light, set())
+        base.update(connects)
+        for connect in connects:
+            GRAPH.setdefault(connect, set()).add(light)
+    TARGETS = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
+    SPECIAL = 2026
+
+    # Helper functions
+
     def delta(level, step, i):
         if i < step:
             return (level, level + i)
@@ -604,19 +619,6 @@ def day_06(file_path):
 
     def rotate_90_degree(targets, step):
         return targets[1], step - targets[0]
-
-    with open(file_path, "r") as file:
-        lines = file.read().splitlines()
-    GRAPH = {}
-    for line in lines:
-        light, connects = line.split("-")
-        light, connects = int(light), list(map(int, connects.split(",")))
-        base = GRAPH.setdefault(light, set())
-        base.update(connects)
-        for connect in connects:
-            GRAPH.setdefault(connect, set()).add(light)
-    TARGETS = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
-    SPECIAL = 2026
 
     # Part 1 & 2
     targets, lights, level = {}, set(GRAPH), 0
@@ -712,6 +714,9 @@ def day_06(file_path):
 
 def day_05(file_path):
     # Preparation
+
+    # Helper functions
+
     def to_func(button):
         button = button[1:-1]
         if button == "bksp":
@@ -729,6 +734,7 @@ def day_05(file_path):
     def apply(n, func):
         return func(n)
 
+    # Reading input
     with open(file_path, "r") as file:
         BUTTONS = tuple(file.read().strip().split())
     FUNCS = tuple(map(to_func, BUTTONS))
@@ -759,8 +765,12 @@ def day_05(file_path):
 
 def day_04(file_path):
     # Preparation
+
+    # Reading input
     with open(file_path, "r") as file:
         BARCODES = tuple(file.read().splitlines())
+
+    # Helper function
 
     def find(code):
         for i in range(1, len(code)):
