@@ -11,8 +11,16 @@ fn main() {
     let mut input = String::with_capacity(2_usize.pow(16));
 
     // Go over the days
-    for (func, day) in [day_01, day_02, day_03, day_04, day_05, day_06, day_07]
-        .into_iter()
+    for (func, day) in [
+            day_01,
+            day_02,
+            day_03,
+            day_04,
+            day_05,
+            day_06,
+            day_07,
+            day_08,
+        ].into_iter()
         .zip(1..)
     {
         file_path.clear();
@@ -31,7 +39,59 @@ fn main() {
     }
 }
 
+fn day_08(input: &str) {
+    // Preparation
+    let mut lines = input.lines();
+    let (_, seed) = lines.next().unwrap().split_once(": ").unwrap();
+    let (_, pwd_start) = lines.next().unwrap().split_once(": ").unwrap();
+    let (_, length) = lines.next().unwrap().split_once(": ").unwrap();
+    let pwd_start = pwd_start.parse::<usize>().unwrap();
+    let length = length.parse::<usize>().unwrap();
+    let mut buf: Vec<char> = Vec::with_capacity(200);
+
+    // Produce first 10_000 characters (mainly for 2. part)
+    let mut chars: Vec<char> = Vec::with_capacity(10_000);
+    chars.extend(seed.chars());
+    let mut start = 0;
+    while chars.len() <= 10_000 {
+        buf.extend(chars[start..2 * start + 1].iter().rev());
+        chars.extend(buf.iter());
+        buf.clear();
+        start += 1;
+    }
+
+    // Part 1: straight forward
+    let solution_1: String = chars[pwd_start - 1 .. pwd_start - 1 + length]
+        .iter()
+        .collect();
+    println!(" 1.) {solution_1}");
+    assert_eq!(&solution_1, "qvbdtwnjwqjdtwqv");
+
+    // Part 2: work back from endpoint
+    let start = seed.len() - 1;
+    let solution_2: String = (0..length)
+        .map(|d| {
+            let mut i = 100_000_000_000_000 + pwd_start - 1 + d;
+            while i > 10_000 {
+                /*
+                    Determine in which step the char at index i was added:
+                    Solve: i <= start + n * (n + 1) / 2
+                        => 0 <= 2 * (start - i) + n + n * n
+                        => 0 <= [-1 + sqrt(b + 8 (i - start)] / 2
+                */
+                let n_f64 = (-1.0 + (1.0 + 8.0 * ((i - start) as f64)).sqrt()) / 2.0;
+                let n = n_f64.ceil() as usize;
+                i = start + n + (n * (n + 1) / 2) - i - 1;
+            }
+            chars[i]
+        })
+        .collect();
+    println!(" 2.) {solution_2}");
+    assert_eq!(&solution_2, "vbwtwnjvbdtqwnjv");
+}
+
 fn day_07(input: &str) {
+    // Helper function
     fn to_float_tuple(string: &str) -> [f64; 2] {
         string
             .split_once(',')
