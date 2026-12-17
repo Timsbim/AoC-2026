@@ -11,7 +11,7 @@ fn main() {
     let mut input = String::with_capacity(2_usize.pow(16));
 
     // Go over the days
-    for (func, day) in [day_01, day_02, day_03, day_04, day_05, day_06]
+    for (func, day) in [day_01, day_02, day_03, day_04, day_05, day_06, day_07]
         .into_iter()
         .zip(1..)
     {
@@ -29,6 +29,181 @@ fn main() {
         println!("Day {day}:");
         func(&input);
     }
+}
+
+fn day_07(input: &str) {
+    fn to_float_tuple(string: &str) -> [f64; 2] {
+        string
+            .split_once(',')
+            .map(|(x, y)| [x.parse::<f64>().unwrap(), y.parse::<f64>().unwrap()])
+            .unwrap()
+    }
+
+    // Sort input into the 3 categories with the relevant information
+    let mut buf: Vec<&str> = Vec::with_capacity(6);
+    let (ats, betweens, froms, variables) = input.lines().fold(
+        (HashMap::new(), Vec::new(), Vec::new(), HashSet::new()),
+        |(mut ats, mut betweens, mut froms, mut variables), line| {
+            buf.extend(line.split_whitespace());
+            match buf[..] {
+                [p_at, _, "at", coordinates] => {
+                    ats.insert(p_at, to_float_tuple(coordinates));
+                }
+                [p_between, _, "between", p0, _, p1] => {
+                    betweens.push((p_between, p0, p1));
+                    variables.extend([p_between, p0, p1].into_iter());
+                }
+                [p_to, _, delta, _, p_from] => {
+                    froms.push((p_to, p_from, to_float_tuple(delta)));
+                    variables.extend([p_to, p_from].into_iter());
+                }
+                _ => unreachable!(),
+            }
+            buf.clear();
+            (ats, betweens, froms, variables)
+        },
+    );
+
+    // Set up variables with position
+    let len = variables.len();
+    let (variables, positions) = ats
+        .keys()
+        .copied()
+        .chain(variables.into_iter().filter(|v| !ats.contains_key(v)))
+        .enumerate()
+        .fold(
+            (Vec::with_capacity(len), HashMap::with_capacity(len)),
+            |(mut variables, mut positions), (i, var)| {
+                variables.push(var);
+                positions.insert(var, 2 * i);
+                (variables, positions)
+            },
+        );
+
+    // Build augmented matrix A|b: system of linear equations from the instructions
+    // 1. the already set points
+    let len = 2 * len + 1;
+    let mut matrix = Vec::with_capacity(ats.len() + betweens.len() + froms.len());
+    variables[..ats.len()]
+        .iter()
+        .flat_map(|var| {
+            let (i, xy) = (positions[var], ats[var]);
+            (0..2).map(move |di| (i + di, xy[di]))
+        })
+        .for_each(|(i, value)| {
+            let mut row = vec![0.0; len];
+            (row[i], row[len - 1]) = (1.0, value);
+            matrix.push(row);
+        });
+    // 2. the "betweens": p1 + p2 = 2 * p_between => p1 - 2 * p_between + p2 = 0
+    betweens
+        .into_iter()
+        .flat_map(|(p_between, p0, p1)| {
+            let (i_between, i0, i1) = (positions[p_between], positions[p0], positions[p1]);
+            (0..2).map(move |di| (i_between + di, i0 + di, i1 + di))
+        })
+        .for_each(|(i_between, i0, i1)| {
+            let mut row = vec![0.0; len];
+            (row[i0], row[i_between], row[i1]) = (1.0, -2.0, 1.0);
+            matrix.push(row);
+        });
+    // 3. the "froms": p_to = p_from + (dx, dy) => p_to - p_from = (dx, dy)
+    froms
+        .into_iter()
+        .flat_map(|(p_to, p_from, dxy)| {
+            let (i_to, i_from) = (positions[p_to], positions[p_from]);
+            (0..2).map(move |di| (i_to + di, i_from + di, dxy[di]))
+        })
+        .for_each(|(i_to, i_from, value)| {
+            let mut row = vec![0.0; len];
+            (row[i_to], row[i_from], row[len - 1]) = (1.0, -1.0, value);
+            matrix.push(row);
+        });
+
+    // Gauss eleimination
+    let mut pr = 0; // Pivot row
+    for pc in 0..len - 1 {
+        // Pivot column
+        for r in pr..matrix.len() {
+            // Find next pivot row
+            let value = matrix[r][pc];
+            if value == 0.0 {
+                continue;
+            }
+            // If pivot row comes after current pivot row index: swap rows
+            matrix.swap(r, pr);
+            // Normalize pivot row
+            for j in pc..len {
+                matrix[pr][j] /= value;
+            }
+            // Eliminate values in pivot column
+            for r in 0..matrix.len() {
+                if r != pr {
+                    let value = matrix[r][pc];
+                    if value != 0.0 {
+                        for j in pc..len {
+                            matrix[r][j] -= value * matrix[pr][j];
+                        }
+                    }
+                }
+            }
+            pr += 1;
+            break;
+        }
+        if pr == matrix.len() {
+            break;
+        }
+    }
+
+    // Solving equations as far as possible
+    let mut solved: HashMap<_, _> = variables[..ats.len()]
+        .iter()
+        .enumerate()
+        .flat_map(|(i, var)| {
+            ats[var]
+                .iter()
+                .enumerate()
+                .map(move |(di, &value)| (2 * i + di, value))
+        })
+        .collect();
+    loop {
+        let num_solved = solved.len();
+        for r in 2 * ats.len()..matrix.len() {
+            // Check for rows with exactly one open variable
+            let (mut count, mut c_first) = (0, 0);
+            for c in r..len - 1 {
+                if matrix[r][c] != 0.0 && !solved.contains_key(&c) {
+                    count += 1;
+                    if count == 1 {
+                        c_first = c;
+                    } else if count == 2 {
+                        break;
+                    }
+                }
+            }
+            // If found resolve the open variable
+            if count == 1 {
+                let lhs: f64 = (r..len)
+                    .filter(|c| c != &c_first && solved.contains_key(c))
+                    .map(|c| matrix[r][c] * solved[&c])
+                    .sum();
+                solved.insert(c_first, (matrix[r][len - 1] - lhs) / matrix[r][c_first]);
+            }
+        }
+        // Check for improvement: if none, no more variable can be resolved
+        if num_solved == solved.len() {
+            break;
+        }
+    }
+
+    // Fetch the solutions for "SHOVEL" and "X"
+    let (i_shovel, i_x) = (positions["SHOVEL"], positions["X"]);
+    let solution_1 = format!("{:.0},{:.0}", solved[&i_shovel], solved[&(i_shovel + 1)]);
+    println!(" 1.) {solution_1}");
+    assert_eq!(&solution_1, "19811,18879");
+    let solution_2 = format!("{:.0},{:.0}", solved[&i_x], solved[&(i_x + 1)]);
+    println!(" 2.) {solution_2}");
+    assert_eq!(&solution_2, "16335,17193");
 }
 
 fn day_06(input: &str) {
@@ -50,23 +225,25 @@ fn day_06(input: &str) {
     }
 
     // Build a graph out of the input
-    let graph: HashMap<u16, HashSet<u16>> = input
-        .lines()
-        .fold(
-            HashMap::new(),
-            |mut graph, line| {
-                let (light_0, connects) = line.split_once('-').unwrap();
-                let light_0 = light_0.parse::<u16>().unwrap();
-                connects
-                    .split(',')
-                    .map(|light| light.parse::<u16>().unwrap())
-                    .for_each(|light_1| {
-                        graph.entry(light_0).or_insert(HashSet::new()).insert(light_1);
-                        graph.entry(light_1).or_insert(HashSet::new()).insert(light_0);
-                    });
-                graph
-            }
-        );
+    let graph: HashMap<u16, HashSet<u16>> =
+        input.lines().fold(HashMap::new(), |mut graph, line| {
+            let (light_0, connects) = line.split_once('-').unwrap();
+            let light_0 = light_0.parse::<u16>().unwrap();
+            connects
+                .split(',')
+                .map(|light| light.parse::<u16>().unwrap())
+                .for_each(|light_1| {
+                    graph
+                        .entry(light_0)
+                        .or_insert(HashSet::new())
+                        .insert(light_1);
+                    graph
+                        .entry(light_1)
+                        .or_insert(HashSet::new())
+                        .insert(light_0);
+                });
+            graph
+        });
     // Special lights
     const TARGETS: [u16; 4] = [1, 2, 3, 2026];
 
@@ -83,21 +260,19 @@ fn day_06(input: &str) {
         // Build next layer and identify corners
         let mut c: usize = 0;
         layer.clear();
-        remaining
-            .iter()
-            .for_each(|light| {
-                let count = graph[light]
-                    .iter()
-                    .filter(|light| remaining.contains(light))
-                    .count();
-                if count <= 3 {
-                    if count == 2 {
-                        corners[c] = *light;
-                        c += 1;
-                    }
-                    layer.insert(*light);
+        remaining.iter().for_each(|light| {
+            let count = graph[light]
+                .iter()
+                .filter(|light| remaining.contains(light))
+                .count();
+            if count <= 3 {
+                if count == 2 {
+                    corners[c] = *light;
+                    c += 1;
                 }
-            });
+                layer.insert(*light);
+            }
+        });
         remaining.retain(|light| !layer.contains(light));
 
         if targets.len() < 4 {
@@ -105,24 +280,24 @@ fn day_06(input: &str) {
             let mut i = 1_isize;
             // Pick normalizing start
             let step = layer.len() as isize / 4;
-            if level == 0 {  // Random choice for first pass
+            if level == 0 {
+                // Random choice for first pass
                 if TARGETS.contains(&last) {
                     targets.insert(last, to_coordinate(level, step, 0));
                 }
                 layer.remove(&last);
                 i = 1;
-            } else {  // Pick the first 2 lights that align with the last layer
-                let corner = *corners  // Start with corner that aligns
+            } else {
+                // Pick the first 2 lights that align with the last layer
+                let corner = *corners // Start with corner that aligns
                     .iter()
-                    .find(|corner| {
-                        graph[&last_1].iter().any(|light| &light == corner)
-                    })
+                    .find(|corner| graph[&last_1].iter().any(|light| &light == corner))
                     .unwrap();
                 if TARGETS.contains(&corner) {
                     targets.insert(corner, to_coordinate(level, step, 0));
                 }
                 layer.remove(&corner);
-                last = *graph[&last_2]  // Follow with light that alingns
+                last = *graph[&last_2] // Follow with light that alingns
                     .iter()
                     .find(|light| layer.contains(light))
                     .unwrap();
@@ -173,12 +348,14 @@ fn day_06(input: &str) {
     let (mut x, mut y, mut dx, mut dy) = (0_isize, 0_isize, 0_isize, 0_isize);
     let mut solution_2 = "no solution".to_string();
     'outer: for n in 0..8 {
-        if n == 4 {  // Flip in 5. pass
+        if n == 4 {
+            // Flip in 5. pass
             for c in TARGETS {
                 (x, y) = targets[&c];
                 targets.insert(c, (step - x, y));
             }
-        } else if n > 0 {  // Rotate if not 1. or 5. pass
+        } else if n > 0 {
+            // Rotate if not 1. or 5. pass
             for c in TARGETS {
                 targets.insert(c, rotate_90_degree(targets[&c], step));
             }
