@@ -1,5 +1,3 @@
-//#![allow(dead_code, unused)]
-
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::fmt::Write;
 use std::fs::File;
@@ -13,7 +11,7 @@ fn main() {
 
     // Go over the days
     for (func, day) in [
-        day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08, day_09, day_10,
+        day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08, day_09, day_10, day_11,
     ]
     .into_iter()
     .zip(1..)
@@ -32,6 +30,151 @@ fn main() {
         println!("Day {day}:");
         func(&input);
     }
+}
+
+fn day_11(input: &str) {
+    // Part 1
+    let mut buf: Vec<&str> = Vec::with_capacity(7);
+    let solution_1 = input.lines().fold(2026, |acc, line| {
+        buf.clear();
+        buf.extend(line.split_whitespace().skip(2));
+        match (buf.len(), buf[1]) {
+            (3, "+") => buf[2].parse::<isize>().unwrap() + acc,
+            (3, "-") => buf[0].parse::<isize>().unwrap() - acc,
+            (7, op) => match (op, buf[5], acc < buf[6].parse::<isize>().unwrap()) {
+                (_, "<", false) => acc,
+                (_, ">", true) => acc,
+                ("+", _, _) => buf[2].parse::<isize>().unwrap() + acc,
+                ("-", _, _) => buf[0].parse::<isize>().unwrap() - acc,
+                _ => unreachable!(),
+            },
+            _ => unreachable!(),
+        }
+    });
+    println!(" 1.) {solution_1}");
+    assert_eq!(solution_1, 5227723);
+
+    // Part 2: interval mapping
+    type T = isize;
+    const NINF: T = T::MIN;
+    const PINF: T = T::MAX;
+    type Interval = (T, T);
+    type Counts = HashMap<Interval, usize>;
+
+    fn add(n: T, c: T) -> T {
+        match (n, c) {
+            (NINF, _) => NINF,
+            (PINF, _) => PINF,
+            _ => n + c,
+        }
+    }
+
+    fn sub(c: T, n: T) -> T {
+        match (c, n) {
+            (_, NINF) => PINF,
+            (_, PINF) => NINF,
+            _ => c - n,
+        }
+    }
+
+    fn update_counts(
+        mut counts: Counts,
+        count: (Interval, usize),
+        cs: (T, T),
+        switch: (&str, &str),
+    ) -> Counts {
+        let (((a, b), n), (c0, c1)) = (count, cs);
+        match switch {
+            ("+", "<") => {
+                if a < c1 && c1 < b {
+                    *counts.entry((add(a, c0), c1 + c0)).or_insert(0) += n;
+                    *counts.entry((c1 - 1, b)).or_insert(0) += n;
+                } else if b <= c1 {
+                    *counts.entry((add(a, c0), add(b, c0))).or_insert(0) += n;
+                } else {
+                    *counts.entry((a, b)).or_insert(0) += n;
+                }
+            }
+            ("+", ">") => {
+                if a < c1 && c1 < b {
+                    *counts.entry((a, c1 + 1)).or_insert(0) += n;
+                    *counts.entry((c1 + c0, add(b, c0))).or_insert(0) += n;
+                } else if c1 <= a {
+                    *counts.entry((add(a, c0), add(b, c0))).or_insert(0) += n;
+                } else {
+                    *counts.entry((a, b)).or_insert(0) += n;
+                }
+            }
+            ("-", "<") => {
+                if a < c1 && c1 < b {
+                    *counts.entry((c0 - c1, sub(c0, a))).or_insert(0) += n;
+                    *counts.entry((c1 - 1, b)).or_insert(0) += n;
+                } else if b <= c1 {
+                    *counts.entry((sub(c0, b), sub(c0, a))).or_insert(0) += n;
+                } else {
+                    *counts.entry((a, b)).or_insert(0) += n;
+                }
+            }
+            ("-", ">") => {
+                if a < c1 && c1 < b {
+                    *counts.entry((a, c1 + 1)).or_insert(0) += n;
+                    *counts.entry((sub(c0, b), c0 - c1)).or_insert(0) += n;
+                } else if c1 <= a {
+                    *counts.entry((sub(c0, b), sub(c0, a))).or_insert(0) += n;
+                } else {
+                    *counts.entry((a, b)).or_insert(0) += n;
+                }
+            }
+            _ => unreachable!(),
+        }
+        counts
+    }
+
+    let solution_2 = input
+        .lines()
+        .fold(Counts::from([((NINF, PINF), 1)]), |counts, line| {
+            buf.clear();
+            buf.extend(line.split_whitespace().skip(2));
+            match (buf.len(), buf[1]) {
+                (3, op) => {
+                    let c0 = match op {
+                        "+" => buf[2].parse::<T>().unwrap(),
+                        "-" => buf[0].parse::<T>().unwrap(),
+                        _ => unreachable!(),
+                    };
+                    counts.into_iter().fold(
+                        HashMap::<Interval, usize>::new(),
+                        |mut counts, ((a, b), n)| {
+                            let int = match op {
+                                "+" => (add(a, c0), add(b, c0)),
+                                "-" => (sub(c0, b), sub(c0, a)),
+                                _ => unreachable!(),
+                            };
+                            *counts.entry(int).or_insert(0) += n;
+                            counts
+                        },
+                    )
+                }
+                (7, op) => {
+                    let cs = match op {
+                        "+" => (buf[2].parse::<T>().unwrap(), buf[6].parse::<T>().unwrap()),
+                        "-" => (buf[0].parse::<T>().unwrap(), buf[6].parse::<T>().unwrap()),
+                        _ => unreachable!(),
+                    };
+                    let switch = (op, buf[5]);
+                    counts.into_iter().fold(Counts::new(), |counts, count| {
+                        update_counts(counts, count, cs, switch)
+                    })
+                }
+                _ => unreachable!(),
+            }
+        })
+        .into_iter()
+        .filter(|((a, b), _)| a < &2026 && &2026 < b)
+        .map(|(_, n)| n)
+        .sum::<usize>();
+    println!(" 2.) {solution_2}");
+    assert_eq!(solution_2, 165854596323440);
 }
 
 fn day_10(input: &str) {
