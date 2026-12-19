@@ -1,9 +1,10 @@
-#![allow(dead_code, unused)]
+//#![allow(dead_code, unused)]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::fmt::Write;
 use std::fs::File;
 use std::io::Read;
+use std::iter::{chain, zip};
 
 fn main() {
     // Preparation: set up buffers
@@ -12,16 +13,10 @@ fn main() {
 
     // Go over the days
     for (func, day) in [
-            day_01,
-            day_02,
-            day_03,
-            day_04,
-            day_05,
-            day_06,
-            day_07,
-            day_08,
-        ].into_iter()
-        .zip(1..)
+        day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08, day_09, day_10,
+    ]
+    .into_iter()
+    .zip(1..)
     {
         file_path.clear();
         let _ = write!(file_path, "input/day_{:<02}.txt", day);
@@ -37,6 +32,203 @@ fn main() {
         println!("Day {day}:");
         func(&input);
     }
+}
+
+fn day_10(input: &str) {
+    /* For later: in part 2 use a u128 instead of [Node; 12]. I've done that
+    already, but it produced a solution for the 2. region that was 1 off (28
+    instead of 27). All other solutions were spot on. 😵‍💫 */
+
+    // Preparation
+
+    // Types and constants
+    type T = usize;
+    const INF: T = T::MAX;
+    type Node = (T, T);
+    type Nodes = HashSet<Node>;
+    type Graph = HashMap<Node, Nodes>;
+    type Distances = HashMap<Node, T>;
+    // For part 2
+    type MultiNode = [Node; 12];
+    type MultiNodes = HashSet<MultiNode>;
+    type MultiDistances = HashMap<MultiNode, T>;
+
+    // Read input: build the regions: shelter point and graphs for the parts
+
+    let regions: Vec<_> = input
+        .split("\n\n")
+        .map(|block| {
+            let block: Vec<_> = block.lines().skip(1).map(|row| row.as_bytes()).collect();
+            let num_parts = block[0].iter().filter(|b| b == &&b'@').count();
+            let len_part = (block[0].len() - 1) / num_parts;
+            let graphs = (1..block[0].len())
+                .step_by(len_part)
+                .map(|start| {
+                    block
+                        .iter()
+                        .enumerate()
+                        .flat_map(|(r, row)| {
+                            row[start..start + len_part]
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, b)| b != &&b'#')
+                                .map(move |(c, _)| (r, start + c))
+                        })
+                        .fold(Graph::new(), |mut graph, (r0, c0)| {
+                            let c0_normalized = c0 - start;
+                            let neighbors: Nodes = chain(
+                                (r0.saturating_sub(1)..r0 + 2)
+                                    .filter(|&r| r != r0 && block[r][c0] != b'#')
+                                    .map(move |r| (r, c0_normalized)),
+                                (c0.saturating_sub(1).max(start)..c0 + 2)
+                                    .filter(|&c| c != c0 && block[r0][c] != b'#')
+                                    .map(move |c| (r0, c - start)),
+                            )
+                            .collect();
+                            graph.insert((r0, c0_normalized), neighbors);
+                            graph
+                        })
+                })
+                .collect::<Vec<_>>();
+            ((len_part - 2, len_part - 2), graphs)
+        })
+        .collect();
+
+    // Collect all the individual distances from the shelters
+
+    fn distances(graph: &Graph, start: Node) -> Distances {
+        /* Essentially Djikstra */
+        let mut dists = Distances::from([(start, 0)]);
+        let mut heap = BinaryHeap::from([(INF, start)]);
+        let mut on_heap = Nodes::from([start]);
+
+        while let Some((_, current)) = heap.pop() {
+            on_heap.remove(&current);
+            let dist = dists.get(&current).map(|&d| d + 1).unwrap_or(INF);
+            graph[&current].iter().for_each(|neighbor| {
+                if dist < *dists.get(neighbor).unwrap_or(&INF) {
+                    dists.insert(*neighbor, dist);
+                    if !on_heap.contains(neighbor) {
+                        heap.push((INF - dist, *neighbor));
+                        on_heap.insert(*neighbor);
+                    }
+                }
+            });
+        }
+
+        dists
+    }
+
+    // Stored because they are needed in part 2
+    let distss: Vec<_> = regions
+        .iter()
+        .map(|(shelter, graphs)| {
+            graphs
+                .iter()
+                .map(move |graph| distances(graph, *shelter))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+
+    // Part 1: individual distances added up per region and then multiplied
+    let solution_1 = distss
+        .iter()
+        .map(|ds| ds.iter().map(|d| d[&(0, 0)]).sum::<T>())
+        .product::<T>();
+    println!(" 1.) {solution_1}");
+    assert_eq!(solution_1, 63951003648);
+
+    // Part 2: now with multinodes
+
+    fn set_neighbors(graphs: &[Graph], mnode: MultiNode, neighbors: &mut Vec<MultiNode>) {
+        let (mut up, mut down, mut left, mut right) = (mnode, mnode, mnode, mnode);
+        for (i, graph) in graphs.iter().enumerate() {
+            let node = mnode[i];
+            let (r, c) = node;
+            let nodes = &graph[&node];
+            // Step up if possible
+            if r > 0 && nodes.contains(&(r - 1, c)) {
+                up[i].0 -= 1;
+            }
+            // Step down if possible
+            if nodes.contains(&(r + 1, c)) {
+                down[i].0 += 1;
+            }
+            // Step left if possible
+            if c > 0 && nodes.contains(&(r, c - 1)) {
+                left[i].1 -= 1;
+            }
+            // Step right if possible
+            if nodes.contains(&(r, c + 1)) {
+                right[i].1 += 1;
+            }
+        }
+        let ns = [up, down, left, right]
+            .into_iter()
+            .filter(|mn| mn != &mnode);
+        neighbors.extend(ns);
+    }
+
+    /* Guess the distance from the multi-node to the multi-shelter: maximum
+    over indiviual distances. Used for the heuristic in the A* algorithm. */
+    fn guess(distss: &[Distances], mnode: MultiNode) -> T {
+        zip(distss.iter(), mnode.iter())
+            .map(|(dists, node)| dists[node])
+            .max()
+            .unwrap()
+    }
+
+    fn multi_distances(
+        graphs: &[Graph],
+        distss: &[Distances],
+        start: MultiNode,
+        end: MultiNode,
+    ) -> T {
+        /* Essentially A* with maximum of individual distances from shelter as
+        heuristic */
+
+        let mut dists = MultiDistances::from([(start, 0)]);
+        let mut heap = BinaryHeap::from([(0, start)]);
+        let mut on_heap = MultiNodes::from([start]);
+        let mut neighbors: Vec<MultiNode> = Vec::with_capacity(4);
+
+        while let Some((_, current)) = heap.pop() {
+            on_heap.remove(&current);
+            if current == end {
+                return dists[&end];
+            }
+            let dist = dists.get(&current).map(|&d| d + 1).unwrap_or(INF);
+            set_neighbors(graphs, current, &mut neighbors);
+            neighbors.drain(..).for_each(|neighbor| {
+                if dist < *dists.get(&neighbor).unwrap_or(&INF) {
+                    dists.insert(neighbor, dist);
+                    if !on_heap.contains(&neighbor) {
+                        let priority = INF - dist - guess(distss, neighbor);
+                        heap.push((priority, neighbor));
+                        on_heap.insert(neighbor);
+                    }
+                }
+            });
+        }
+
+        INF
+    }
+
+    let solution_2 = zip(regions.iter(), distss.iter())
+        .map(|((shelter, graphs), dists)| {
+            let (start, mut end) = ([(0, 0); 12], [(0, 0); 12]);
+            (0..graphs.len()).for_each(|i| {
+                end[i] = *shelter;
+            });
+            multi_distances(graphs, dists, start, end)
+        })
+        .product::<T>();
+    println!(" 2.) {solution_2}");
+    assert_eq!(solution_2, 1214024760)
+}
+
+fn day_09(_input: &str) {
+    println!("Still in the works");
 }
 
 fn day_08(input: &str) {
@@ -61,7 +253,7 @@ fn day_08(input: &str) {
     }
 
     // Part 1: straight forward
-    let solution_1: String = chars[pwd_start - 1 .. pwd_start - 1 + length]
+    let solution_1: String = chars[pwd_start - 1..pwd_start - 1 + length]
         .iter()
         .collect();
     println!(" 1.) {solution_1}");
@@ -111,11 +303,11 @@ fn day_07(input: &str) {
                 }
                 [p_between, _, "between", p0, _, p1] => {
                     betweens.push((p_between, p0, p1));
-                    variables.extend([p_between, p0, p1].into_iter());
+                    variables.extend([p_between, p0, p1]);
                 }
                 [p_to, _, delta, _, p_from] => {
                     froms.push((p_to, p_from, to_float_tuple(delta)));
-                    variables.extend([p_to, p_from].into_iter());
+                    variables.extend([p_to, p_from]);
                 }
                 _ => unreachable!(),
             }
@@ -193,8 +385,8 @@ fn day_07(input: &str) {
             // If pivot row comes after current pivot row index: swap rows
             matrix.swap(r, pr);
             // Normalize pivot row
-            for j in pc..len {
-                matrix[pr][j] /= value;
+            for entry in matrix[pr].iter_mut().take(len).skip(pc) {
+                *entry /= value;
             }
             // Eliminate values in pivot column
             for r in 0..matrix.len() {
@@ -228,11 +420,11 @@ fn day_07(input: &str) {
         .collect();
     loop {
         let num_solved = solved.len();
-        for r in 2 * ats.len()..matrix.len() {
+        for (r, row) in matrix.iter().enumerate().skip(2 * ats.len()) {
             // Check for rows with exactly one open variable
             let (mut count, mut c_first) = (0, 0);
-            for c in r..len - 1 {
-                if matrix[r][c] != 0.0 && !solved.contains_key(&c) {
+            for (c, entry) in matrix[r].iter().enumerate().take(len - 1).skip(r) {
+                if entry != &0.0 && !solved.contains_key(&c) {
                     count += 1;
                     if count == 1 {
                         c_first = c;
@@ -245,7 +437,7 @@ fn day_07(input: &str) {
             if count == 1 {
                 let lhs: f64 = (r..len)
                     .filter(|c| c != &c_first && solved.contains_key(c))
-                    .map(|c| matrix[r][c] * solved[&c])
+                    .map(|c| row[c] * solved[&c])
                     .sum();
                 solved.insert(c_first, (matrix[r][len - 1] - lhs) / matrix[r][c_first]);
             }
@@ -304,6 +496,7 @@ fn day_06(input: &str) {
                 });
             graph
         });
+
     // Special lights
     const TARGETS: [u16; 4] = [1, 2, 3, 2026];
 
@@ -337,7 +530,7 @@ fn day_06(input: &str) {
 
         if targets.len() < 4 {
             let mut last = corners[0];
-            let mut i = 1_isize;
+            let mut i;
             // Pick normalizing start
             let step = layer.len() as isize / 4;
             if level == 0 {
@@ -405,7 +598,7 @@ fn day_06(input: &str) {
 
     // Rotate and flip until it fits
     let step = graph.len().isqrt() as isize - 1;
-    let (mut x, mut y, mut dx, mut dy) = (0_isize, 0_isize, 0_isize, 0_isize);
+    let (mut x, mut y, mut dx, mut dy);
     let mut solution_2 = "no solution".to_string();
     'outer: for n in 0..8 {
         if n == 4 {
