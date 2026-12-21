@@ -52,7 +52,7 @@ def day_12(file_path):
 
         return graph, weights
 
-    def Djikstra(graph, weights, start):
+    def djikstra(graph, weights, start):
         dists = {start: 0}
         if start not in graph:
             print(f"{start} not in graph")
@@ -84,7 +84,7 @@ def day_12(file_path):
         dists = {}
         points = {n for n in graph if n[0] in (START, END) or n[1] in (START, END)}
         while points:
-            ds = Djikstra(graph, weights, (start := points.pop()))
+            ds = djikstra(graph, weights, (start := points.pop()))
             del ds[start]
             if not ds:
                 continue
@@ -120,6 +120,7 @@ def day_12(file_path):
     solution = cs["T"][(0, -1), (0, 1)] - 1
     print(f" 1.) {solution}")
     assert solution == 951767742853854
+    print(" 2.) No part 2, just pure joy :)")
 
 
 def day_11(file_path):
@@ -260,7 +261,7 @@ def day_10(file_path):
         return max(sds[p] for sds, p in zip(shelter_dists, ps))
 
     def multi_distance(graphs, start, end, guess):
-        """ Essentially A* with max individual distance from shelter as heuristic """
+        """ Essentially A* with maximal individual distance from shelter as heuristic """
         ns = partial(neighbors, graphs)
         dists, heap, on_heap = {start: 0}, [(guess(start), start)], {start}
         heapq.heapify(heap)
@@ -625,6 +626,7 @@ def day_07(file_path):
         if num_solved == len(solved):
             break
 
+    # Fetch solution for SHOVEL and X (lets hope they exist)
     i_shovel, i_X = POSITIONS["SHOVEL"], POSITIONS["X"]
     solution_1 = f"{solved[i_shovel]:.0f},{solved[i_shovel + 1]:.0f}"
     print(f" 1.) {solution_1}")

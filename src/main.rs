@@ -1,8 +1,10 @@
+#![allow(dead_code, unused)]
+
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::fmt::Write;
 use std::fs::File;
 use std::io::Read;
-use std::iter::{chain, zip};
+use std::iter::{chain, successors, zip};
 
 fn main() {
     // Preparation: set up buffers
@@ -12,10 +14,15 @@ fn main() {
     // Go over the days
     for (func, day) in [
         day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08, day_09, day_10, day_11,
+        day_12,
     ]
     .into_iter()
     .zip(1..)
     {
+        if day != 12 {
+            continue;
+        }
+
         file_path.clear();
         let _ = write!(file_path, "input/day_{:<02}.txt", day);
         let Ok(mut file) = File::open(&file_path) else {
@@ -30,6 +37,184 @@ fn main() {
         println!("Day {day}:");
         func(&input);
     }
+}
+
+fn day_12(input: &str) {
+    // Preparation
+    type T = usize;
+    const INF: T = T::MAX;
+    type Node = (T, T);
+    type Nodes = HashSet<Node>;
+    type Edge = (Node, Node);
+    type Graph = HashMap<Node, Nodes>;
+    type Weights = HashMap<Edge, usize>;
+    type Distances = HashMap<Node, usize>;
+    type Heap = BinaryHeap<(usize, Node)>;
+    type Layer = HashMap<char, Weights>;
+    const DIM: usize = 19;
+    const MID: usize = DIM / 2;
+
+    #[derive(Debug)]
+    struct Room<'a> {
+        name: char,
+        map: &'a str,
+        graph: Graph,
+        weights: Weights,
+    }
+    type Rooms<'a> = Vec<Room<'a>>;
+
+    // Helper functions
+
+    fn djikstra(graph: &Graph, weights: &Weights, start: Node) -> Distances {
+        let mut dists = Distances::from([(start, 0)]);
+        if !graph.contains_key(&start) {
+            return dists;
+        }
+        let mut heap = Heap::from([(0, start)]);
+        let mut on_heap = Nodes::from([start]);
+        while let Some((_, current)) = heap.pop() {
+            on_heap.remove(&current);
+            for neighbor in &graph[&current] {
+                let dist = dists
+                    .get(&current)
+                    .map(|dist| dist.saturating_add(weights[&(current, *neighbor)]))
+                    .unwrap_or(INF);
+                if &dist < dists.get(neighbor).unwrap_or(&INF) {
+                    dists.insert(*neighbor, dist);
+                    if !on_heap.contains(neighbor) {
+                        heap.push((INF - dist, *neighbor));
+                        on_heap.insert(*neighbor);
+                    }
+                }
+            }
+        }
+
+        dists
+    }
+
+    fn distances(graph: &Graph, weights: &Weights, first: bool) -> Weights {
+        let (dim, offset) = if first { (DIM / 2, 1) } else { (DIM, 0) };
+        let (start, mid, end) = (0, dim, 2 * dim);
+
+        let map = |n: T| -> T {
+            if n == start {
+                0
+            } else if n == mid {
+                1
+            } else {
+                2
+            }
+        };
+        let center = |node: Node| -> Node { (map(node.0), map(node.1)) };
+
+        let mut rim: Vec<_> = graph
+            .keys()
+            .filter(|node| node.0 == start || node.0 == end || node.1 == start || node.1 == end)
+            .copied()
+            .collect();
+        let mut next_weights = Weights::new();
+        while let Some(start) = rim.pop() {
+            let mut dists = djikstra(&graph, &weights, start);
+            dists.remove(&start);
+            if !dists.is_empty() {
+                for end in &rim {
+                    if let Some(dist) = dists.get(end) {
+                        let (p0, p1) = (center(start), center(*end));
+                        next_weights.insert((p0, p1), dist + offset);
+                        next_weights.insert((p1, p0), dist + offset);
+                    }
+                }
+            }
+        }
+        next_weights
+    }
+
+    // Process the input into `Rooms`
+    let rooms: Rooms = input
+        .split("\n\n\n")
+        .map(|room| {
+            let (name, rest) = room.trim_prefix("Room \"").split_once("\n\n").unwrap();
+            let name = name.chars().next().unwrap();
+            let (map, mundane) = rest.split_once("\n\n").unwrap();
+            let mundane: Vec<_> = mundane.lines().map(|line| line.as_bytes()).collect();
+            let (graph, weights) = mundane
+                .iter()
+                .enumerate()
+                .flat_map(|(r, line)| {
+                    line.iter()
+                        .copied()
+                        .enumerate()
+                        .filter(|(_, b)| b == &b'.')
+                        .map(move |(c, _)| (r, c))
+                })
+                .fold(
+                    (Graph::new(), Weights::new()),
+                    |(mut graph, mut weights), (r0, c0)| {
+                        chain(
+                            (r0.saturating_sub(1)..(r0 + 2).min(mundane[0].len()))
+                                .filter(|r| r != &r0)
+                                .map(move |r| (r, c0)),
+                            (c0.saturating_sub(1)..(c0 + 2).min(mundane.len()))
+                                .filter(|c| c != &c0)
+                                .map(move |c| (r0, c)),
+                        )
+                        .filter(|(r, c)| mundane[*r][*c] == b'.')
+                        .for_each(|node| {
+                            graph.entry((r0, c0)).or_insert(Nodes::new()).insert(node);
+                            weights.insert(((r0, c0), node), 1);
+                        });
+                        (graph, weights)
+                    },
+                );
+            Room {
+                name,
+                map,
+                graph,
+                weights,
+            }
+        })
+        .collect();
+
+    // Recurse 9 times throgh layers of expanded rooms
+    let base_layer: Layer = rooms
+        .iter()
+        .map(|room| (room.name, distances(&room.graph, &room.weights, true)))
+        .collect();
+    let layer = successors(Some(base_layer), |layer| {
+        let layer = rooms
+            .iter()
+            .map(|room| {
+                let (mut graph, mut weights) = (Graph::new(), Weights::new());
+                let mut r = 0;
+                let (graph, weights) = room.map.lines().fold(
+                    (Graph::new(), Weights::new()),
+                    |(mut graph, mut weights), line| {
+                        let mut c = 0;
+                        for name in line.chars() {
+                            for (edge, dist) in layer[&name].iter() {
+                                let ((dr0, dc0), (dr1, dc1)) = *edge;
+                                let (p0, p1) = ((r + dr0, c + dc0), (r + dr1, c + dc1));
+                                graph.entry(p0).or_insert(Nodes::new()).insert(p1);
+                                weights.insert((p0, p1), *dist);
+                            }
+                            c += 2;
+                        }
+                        r += 2;
+                        (graph, weights)
+                    },
+                );
+                (room.name, distances(&graph, &weights, false))
+            })
+            .collect();
+        Some(layer)
+    })
+    .nth(9)
+    .unwrap();
+
+    let solution_1 = layer[&'T'][&((1, 0), (1, 2))] - 1;
+    println!(" 1.) {solution_1}");
+    assert_eq!(solution_1, 951767742853854);
+    println!(" 2.) No part 2, just pure joy :)");
 }
 
 fn day_11(input: &str) {
