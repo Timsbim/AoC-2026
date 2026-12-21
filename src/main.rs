@@ -1,5 +1,3 @@
-#![allow(dead_code, unused)]
-
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::fmt::Write;
 use std::fs::File;
@@ -19,10 +17,6 @@ fn main() {
     .into_iter()
     .zip(1..)
     {
-        if day != 12 {
-            continue;
-        }
-
         file_path.clear();
         let _ = write!(file_path, "input/day_{:<02}.txt", day);
         let Ok(mut file) = File::open(&file_path) else {
@@ -114,7 +108,7 @@ fn day_12(input: &str) {
             .collect();
         let mut next_weights = Weights::new();
         while let Some(start) = rim.pop() {
-            let mut dists = djikstra(&graph, &weights, start);
+            let mut dists = djikstra(graph, weights, start);
             dists.remove(&start);
             if !dists.is_empty() {
                 for end in &rim {
