@@ -35,6 +35,7 @@ fn main() {
 
 fn day_12(input: &str) {
     // Preparation
+    const DIM: usize = 19;
     type T = usize;
     const INF: T = T::MAX;
     type Node = (T, T);
@@ -45,8 +46,6 @@ fn day_12(input: &str) {
     type Distances = HashMap<Node, usize>;
     type Heap = BinaryHeap<(usize, Node)>;
     type Layer = HashMap<char, Weights>;
-    const DIM: usize = 19;
-    const MID: usize = DIM / 2;
 
     #[derive(Debug)]
     struct Room<'a> {
@@ -178,7 +177,6 @@ fn day_12(input: &str) {
         let layer = rooms
             .iter()
             .map(|room| {
-                let (mut graph, mut weights) = (Graph::new(), Weights::new());
                 let mut r = 0;
                 let (graph, weights) = room.map.lines().fold(
                     (Graph::new(), Weights::new()),
