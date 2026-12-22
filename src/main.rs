@@ -547,8 +547,270 @@ fn day_10(input: &str) {
     assert_eq!(solution_2, 1214024760)
 }
 
-fn day_09(_input: &str) {
-    println!("Still in the works");
+fn day_09(input: &str) {
+    // Preparation
+    type T = isize;
+    type Direction = (T, T);
+    const UP: Direction = (-1, 0);
+    const DOWN: Direction = (1, 0);
+    const LEFT: Direction = (0, -1);
+    const RIGHT: Direction = (0, 1);
+    type Piece = (Direction, Direction);
+    type Pieces = Vec<Piece>;
+    type Node = (T, T);
+    type Nodes = HashSet<Node>;
+    type Graph = HashMap<Node, Nodes>;
+    type Edge = (Node, Node);
+    type Paths = Vec<Edge>;
+
+    // Helper functions
+
+    #[inline(always)]
+    fn shift(node: Node, direction: Direction) -> Node {
+        (node.0 + direction.0, node.1 + direction.1)
+    }
+
+    fn score(piece: Piece) -> isize {
+        match piece {
+            (UP, DOWN) => 2,
+            (DOWN, UP) => 2,
+            (LEFT, RIGHT) => 3,
+            (RIGHT, LEFT) => 3,
+            (DOWN, RIGHT) => 5,
+            (RIGHT, DOWN) => 5,
+            (DOWN, LEFT) => 7,
+            (LEFT, DOWN) => 7,
+            (UP, RIGHT) => 11,
+            (RIGHT, UP) => 11,
+            (UP, LEFT) => 13,
+            (LEFT, UP) => 13,
+            _ => unreachable!(),
+        }
+    }
+
+    #[inline(always)]
+    fn to_direction(node_0: &Node, node_1: Node) -> Direction {
+        (node_1.0 - node_0.0, node_1.1 - node_0.1)
+    }
+
+    fn timing(graph: &Graph) -> isize {
+        graph
+            .iter()
+            .filter(|(_, nodes)| nodes.len() == 2)
+            .map(|(node, nodes)| {
+                let mut nodes = nodes.iter();
+                let node_0 = *nodes.next().unwrap();
+                let node_1 = *nodes.next().unwrap();
+                let m = 1 + node.0 + node.1 * 1_000;
+                score((to_direction(node, node_0), to_direction(node, node_1))) * m
+            })
+            .sum()
+    }
+
+    fn propose(graph: &Graph, node: Node, proposal: &mut Pieces) {
+        proposal.clear();
+
+        if let Some(nodes) = graph.get(&node) && nodes.len() == 2 {
+            return;
+        }
+
+        let mut take = [true; 6];
+        let mut nodes = graph.get(&shift(node, UP));
+        if nodes.is_none() || nodes.is_some_and(|nodes| nodes.len() > 1) {
+            if nodes.is_none() || nodes.is_some_and(|nodes| !nodes.contains(&node)) {
+                take[0] = false;
+                take[1] = false;
+                take[2] = false;
+            } else {
+                take[3] = false;
+                take[4] = false;
+                take[5] = false;
+            }
+        }
+        nodes = graph.get(&shift(node, DOWN));
+        if nodes.is_none() || nodes.is_some_and(|nodes| nodes.len() > 1) {
+            if nodes.is_none() || nodes.is_some_and(|nodes| !nodes.contains(&node)) {
+                take[0] = false;
+                take[3] = false;
+                take[4] = false;
+            } else {
+                take[1] = false;
+                take[2] = false;
+                take[5] = false;
+            }
+        }
+        nodes = graph.get(&shift(node, LEFT));
+        if nodes.is_none() || nodes.is_some_and(|nodes| nodes.len() > 1) {
+            if nodes.is_none() || nodes.is_some_and(|nodes| !nodes.contains(&node)) {
+                take[1] = false;
+                take[3] = false;
+                take[5] = false;
+            } else {
+                take[0] = false;
+                take[2] = false;
+                take[4] = false;
+            }
+        }
+        nodes = graph.get(&shift(node, RIGHT));
+        if nodes.is_none() || nodes.is_some_and(|nodes| nodes.len() > 1) {
+            if nodes.is_none() || nodes.is_some_and(|nodes| !nodes.contains(&node)) {
+                take[2] = false;
+                take[4] = false;
+                take[5] = false;
+            } else {
+                take[0] = false;
+                take[1] = false;
+                take[3] = false;
+            }
+        }
+
+        let pieces = [
+            (UP, DOWN),
+            (UP, LEFT),
+            (UP, RIGHT),
+            (DOWN, LEFT),
+            (DOWN, RIGHT),
+            (LEFT, RIGHT)
+        ];
+        let takes = take.into_iter()
+            .enumerate()
+            .filter(|(_, take)| *take)
+            .map(|(i, _)| pieces[i]);
+        proposal.extend(takes);
+    }
+
+    fn fill(graph: &mut Graph, holes: &mut Nodes) {
+        let mut proposal = Pieces::with_capacity(4);
+        let mut removed = Nodes::new();
+        loop {
+            for &node in holes.iter() {
+                propose(graph, node, &mut proposal);
+                if proposal.len() != 1 {
+                    continue;
+                }
+                let (d0, d1) = proposal[0];
+                let (node_0, node_1) = (shift(node, d0), shift(node, d1));
+                graph.get_mut(&node).unwrap().extend([node_0, node_1]);
+                removed.insert(node);
+                for node_2 in [node_0, node_1].into_iter() {
+                    graph.get_mut(&node_2).unwrap().insert(node);
+                    if holes.contains(&node_2) && graph[&node_2].len() > 1 {
+                        removed.insert(node_2);
+                    }
+                }
+            }
+            if removed.is_empty() {
+                return;
+            }
+            holes.retain(|node| !removed.contains(node));
+            removed.clear();
+        }
+    }
+
+    fn build_paths(graph: &Graph, holes: &Nodes, paths: &mut Paths) {
+        paths.clear();
+        let mut starts: Vec<&Node> = holes
+            .iter()
+            .filter(|node| graph[node].len() == 1)
+            .collect();
+        while let Some(start) = starts.pop() {
+            let (mut last, mut end) = (None, start);
+            'outer: while graph.contains_key(end) {
+                for node in &graph[end] {
+                    if Some(node) != last {
+                        last = Some(end);
+                        end = node;
+                        continue 'outer;
+                    }
+                }
+                break;
+            }
+            paths.push((*start, *end))
+        }
+    }
+
+    let mut graph = Graph::new();
+    for (r, row) in input.lines().enumerate() {
+        for (c, b) in row.bytes().enumerate() {
+            if b == b'#' {
+                continue;
+            }
+            let node = (r as isize, c as isize);
+            let (node_0, node_1) = match b {
+                b'.' => {
+                    if !graph.contains_key(&node) {
+                        graph.insert(node, Nodes::new());
+                    }
+                    continue;
+                }
+                b'|' => (shift(node, UP), shift(node, DOWN)),
+                b'J' => (shift(node, UP), shift(node, LEFT)),
+                b'L' => (shift(node, UP), shift(node, RIGHT)),
+                b'7' => (shift(node, DOWN), shift(node, LEFT)),
+                b'F' => (shift(node, DOWN), shift(node, RIGHT)),
+                b'-' => (shift(node, LEFT), shift(node, RIGHT)),
+                _ => unreachable!(),
+            };
+            graph.entry(node).or_insert(Nodes::new()).extend([node_0, node_1]);
+            graph.entry(node_0).or_insert(Nodes::new()).insert(node);
+            graph.entry(node_1).or_insert(Nodes::new()).insert(node);
+        }
+    }
+
+    let mut holes: Nodes = graph
+        .iter()
+        .filter(|(_, nodes)| nodes.len() <= 1)
+        .map(|(node, _)| node)
+        .copied()  // Todo: needed?
+        .collect();
+    // Part 1: first mandatory hole filling
+    fill(&mut graph, &mut holes);
+    let solution_1 = timing(&graph);
+    println!(" 1.) {solution_1}");
+    assert_eq!(solution_1, 8091056495);
+
+    // Part 2: reduce paths until only one is remaining => solution of part 2
+    let mut paths = Paths::new();
+    let mut ends = HashMap::<Node, Node>::new();
+    let mut proposal = Pieces::with_capacity(2);
+    build_paths(&graph, &holes, &mut paths);
+    while paths.len() > 1 {
+        ends.clear();
+        let pairs = paths
+            .drain(..)
+            .flat_map(|(start, end)| [(start, end), (end, start)].into_iter());
+        ends.extend(pairs);
+        'outer: for &node in ends.keys() {
+            propose(&graph, node, &mut proposal);
+            let (mut take, mut taken) = (false, ((0, 0), (0, 0)));
+            for i in 0..proposal.len() {
+                let (d0, d1) = proposal[i];
+                let (node_0, node_1) = (shift(node, d0), shift(node, d1));
+                if node_0 != ends[&node] && node_1 != ends[&node] {
+                    if take {
+                        continue 'outer;
+                    }
+                    (take, taken) = (true, (node_0, node_1));
+                }
+            }
+            if take {
+                let (node_0, node_1) = taken;
+                graph.get_mut(&node).unwrap().extend([node_0, node_1]);
+                holes.remove(&node);
+                for node_2 in [node_0, node_1].into_iter() {
+                    graph.entry(node_2).or_insert(Nodes::new()).insert(node);
+                    if holes.contains(&node_2) && graph[&node_2].len() > 1 {
+                        holes.remove(&node_2);
+                    }
+                }
+            }
+        }
+        fill(&mut graph, &mut holes);
+        build_paths(&graph, &holes, &mut paths);
+    }
+    let solution_2 = timing(&graph);
+    println!(" 2.) {solution_2}");
+    assert_eq!(solution_2, 8792628563);
 }
 
 fn day_08(input: &str) {
