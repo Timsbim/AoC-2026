@@ -610,7 +610,9 @@ fn day_09(input: &str) {
     fn propose(graph: &Graph, node: Node, proposal: &mut Pieces) {
         proposal.clear();
 
-        if let Some(nodes) = graph.get(&node) && nodes.len() == 2 {
+        if let Some(nodes) = graph.get(&node)
+            && nodes.len() == 2
+        {
             return;
         }
 
@@ -670,9 +672,10 @@ fn day_09(input: &str) {
             (UP, RIGHT),
             (DOWN, LEFT),
             (DOWN, RIGHT),
-            (LEFT, RIGHT)
+            (LEFT, RIGHT),
         ];
-        let takes = take.into_iter()
+        let takes = take
+            .into_iter()
             .enumerate()
             .filter(|(_, take)| *take)
             .map(|(i, _)| pieces[i]);
@@ -709,10 +712,7 @@ fn day_09(input: &str) {
 
     fn build_paths(graph: &Graph, holes: &Nodes, paths: &mut Paths) {
         paths.clear();
-        let mut starts: Vec<&Node> = holes
-            .iter()
-            .filter(|node| graph[node].len() == 1)
-            .collect();
+        let mut starts: Vec<&Node> = holes.iter().filter(|node| graph[node].len() == 1).collect();
         while let Some(start) = starts.pop() {
             let (mut last, mut end) = (None, start);
             'outer: while graph.contains_key(end) {
@@ -729,19 +729,22 @@ fn day_09(input: &str) {
         }
     }
 
-    let mut graph = Graph::new();
-    for (r, row) in input.lines().enumerate() {
-        for (c, b) in row.bytes().enumerate() {
-            if b == b'#' {
-                continue;
-            }
-            let node = (r as isize, c as isize);
+    let mut graph: Graph = input //= Graph::new();
+        .lines()
+        .enumerate()
+        .flat_map(|(r, row)| {
+            row.bytes()
+                .enumerate()
+                .filter(|(_, b)| b != &b'#')
+                .map(move |(c, b)| ((r as isize, c as isize), b))
+        })
+        .fold(Graph::new(), |mut graph, (node, b)| {
             let (node_0, node_1) = match b {
                 b'.' => {
                     if !graph.contains_key(&node) {
                         graph.insert(node, Nodes::new());
                     }
-                    continue;
+                    return graph;
                 }
                 b'|' => (shift(node, UP), shift(node, DOWN)),
                 b'J' => (shift(node, UP), shift(node, LEFT)),
@@ -751,17 +754,20 @@ fn day_09(input: &str) {
                 b'-' => (shift(node, LEFT), shift(node, RIGHT)),
                 _ => unreachable!(),
             };
-            graph.entry(node).or_insert(Nodes::new()).extend([node_0, node_1]);
+            graph
+                .entry(node)
+                .or_insert(Nodes::new())
+                .extend([node_0, node_1]);
             graph.entry(node_0).or_insert(Nodes::new()).insert(node);
             graph.entry(node_1).or_insert(Nodes::new()).insert(node);
-        }
-    }
+            graph
+        });
 
     let mut holes: Nodes = graph
         .iter()
         .filter(|(_, nodes)| nodes.len() <= 1)
         .map(|(node, _)| node)
-        .copied()  // Todo: needed?
+        .copied() // Todo: needed?
         .collect();
     // Part 1: first mandatory hole filling
     fill(&mut graph, &mut holes);
