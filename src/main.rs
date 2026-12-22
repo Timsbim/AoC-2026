@@ -741,9 +741,7 @@ fn day_09(input: &str) {
         .fold(Graph::new(), |mut graph, (node, b)| {
             let (node_0, node_1) = match b {
                 b'.' => {
-                    if !graph.contains_key(&node) {
-                        graph.insert(node, Nodes::new());
-                    }
+                    graph.entry(node).or_insert_with(Nodes::new);
                     return graph;
                 }
                 b'|' => (shift(node, UP), shift(node, DOWN)),
@@ -789,9 +787,9 @@ fn day_09(input: &str) {
         'outer: for &node in ends.keys() {
             propose(&graph, node, &mut proposal);
             let (mut take, mut taken) = (false, ((0, 0), (0, 0)));
-            for i in 0..proposal.len() {
-                let (d0, d1) = proposal[i];
-                let (node_0, node_1) = (shift(node, d0), shift(node, d1));
+            for piece in &proposal {
+                let (d0, d1) = piece;
+                let (node_0, node_1) = (shift(node, *d0), shift(node, *d1));
                 if node_0 != ends[&node] && node_1 != ends[&node] {
                     if take {
                         continue 'outer;
@@ -804,7 +802,7 @@ fn day_09(input: &str) {
                 graph.get_mut(&node).unwrap().extend([node_0, node_1]);
                 holes.remove(&node);
                 for node_2 in [node_0, node_1].into_iter() {
-                    graph.entry(node_2).or_insert(Nodes::new()).insert(node);
+                    graph.entry(node_2).or_default().insert(node);
                     if holes.contains(&node_2) && graph[&node_2].len() > 1 {
                         holes.remove(&node_2);
                     }
