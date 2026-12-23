@@ -723,7 +723,7 @@ fn day_09(input: &str) {
                 let (mut last, mut end) = (None, start);
                 'outer: while graph.contains_key(end) {
                     for node in &graph[end] {
-                        if Some(node) != last {
+                        if last.is_none_or(|last| last != node) {
                             (last, end) = (Some(end), node);
                             continue 'outer;
                         }
@@ -790,14 +790,16 @@ fn day_09(input: &str) {
         'outer: for &node in paths.keys() {
             propose(&graph, node, &mut proposals);
             let (mut take, mut i_take) = (false, 0);
-            for (i, proposal) in proposals.iter().enumerate() {
-                // Additional check: does new piece close a path?
-                if proposal.0 != paths[&node] && proposal.1 != paths[&node] {
-                    if take {
-                        continue 'outer;
-                    }
-                    (take, i_take) = (true, i);
+            for i in proposals
+                .iter()
+                .enumerate()
+                .filter(|(_, proposal)| proposal.0 != paths[&node] && proposal.1 != paths[&node])
+                .map(|(i, _)| i)
+            {
+                if take {
+                    continue 'outer;
                 }
+                (take, i_take) = (true, i);
             }
             if take {
                 let (node_0, node_1) = proposals[i_take];
@@ -811,7 +813,6 @@ fn day_09(input: &str) {
                     if nodes.len() > 1 {
                         holes.remove(&new_node);
                     }
-
                 }
             }
         }
