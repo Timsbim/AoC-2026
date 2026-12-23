@@ -665,20 +665,20 @@ fn day_09(input: &str) {
             }
         }
 
-        let pieces = [
-            (UP, DOWN),
-            (UP, LEFT),
-            (UP, RIGHT),
-            (DOWN, LEFT),
-            (DOWN, RIGHT),
-            (LEFT, RIGHT),
-        ];
         let takes = take
             .into_iter()
             .enumerate()
             .filter(|(_, take)| *take)
             .map(|(i, _)| {
-                let (d0, d1) = pieces[i];
+                let (d0, d1) = match i {
+                    0 => (UP, DOWN),
+                    1 => (UP, LEFT),
+                    2 => (UP, RIGHT),
+                    3 => (DOWN, LEFT),
+                    4 => (DOWN, RIGHT),
+                    5 => (LEFT, RIGHT),
+                    _ => unreachable!(),
+                };
                 (shift(node, d0), shift(node, d1))
             });
         proposals.extend(takes);
@@ -698,12 +698,11 @@ fn day_09(input: &str) {
                     nodes.extend([node_0, node_1]);
                 });
                 removed.insert(node);
-                for node_2 in [node_0, node_1].into_iter() {
-                    graph.entry(node_2).and_modify(|nodes| {
-                        nodes.insert(node);
-                    });
-                    if holes.contains(&node_2) && graph[&node_2].len() > 1 {
-                        removed.insert(node_2);
+                for new_node in [node_0, node_1].into_iter() {
+                    let nodes = graph.entry(new_node).or_default();
+                    nodes.insert(node);
+                    if nodes.len() > 1 {
+                        removed.insert(new_node);
                     }
                 }
             }
@@ -717,20 +716,22 @@ fn day_09(input: &str) {
 
     fn build_paths(graph: &Graph, holes: &Nodes, paths: &mut Paths) {
         paths.clear();
-        let mut starts: Vec<&Node> = holes.iter().filter(|node| graph[node].len() == 1).collect();
-        while let Some(start) = starts.pop() {
-            let (mut last, mut end) = (None, start);
-            'outer: while graph.contains_key(end) {
-                for node in &graph[end] {
-                    if Some(node) != last {
-                        (last, end) = (Some(end), node);
-                        continue 'outer;
+        holes
+            .iter()
+            .filter(|node| graph[node].len() == 1)
+            .for_each(|start| {
+                let (mut last, mut end) = (None, start);
+                'outer: while graph.contains_key(end) {
+                    for node in &graph[end] {
+                        if Some(node) != last {
+                            (last, end) = (Some(end), node);
+                            continue 'outer;
+                        }
                     }
+                    break;
                 }
-                break;
-            }
-            paths.push((*start, *end))
-        }
+                paths.push((*start, *end))
+            });
     }
 
     let mut graph: Graph = input //= Graph::new();
@@ -777,7 +778,10 @@ fn day_09(input: &str) {
     println!(" 1.) {solution_1}");
     assert_eq!(solution_1, 8091056495);
 
-    // Part 2: reduce paths until only one is remaining => solution of part 2
+    /* Part 2 strategy: try to fit in pieces at the ends of the already
+    existing paths in the graph **without closing them** (that's an extra
+    condition). Then fill in madatory pieces. Repeat until all holes are
+    filled. */
     let mut paths = Paths::new();
     let mut ends = HashMap::<Node, Node>::new();
     let mut proposals = Proposals::with_capacity(2);
@@ -805,11 +809,13 @@ fn day_09(input: &str) {
                     nodes.extend([node_0, node_1]);
                 });
                 holes.remove(&node);
-                for node_2 in [node_0, node_1].into_iter() {
-                    graph.entry(node_2).or_default().insert(node);
-                    if holes.contains(&node_2) && graph[&node_2].len() > 1 {
-                        holes.remove(&node_2);
+                for new_node in [node_0, node_1].into_iter() {
+                    let nodes = graph.entry(new_node).or_default();
+                    nodes.insert(node);
+                    if nodes.len() > 1 {
+                        holes.remove(&new_node);
                     }
+
                 }
             }
         }
