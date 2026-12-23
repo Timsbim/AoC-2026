@@ -560,7 +560,7 @@ fn day_09(input: &str) {
     type Nodes = HashSet<Node>;
     type Graph = HashMap<Node, Nodes>;
     type Proposals = Vec<(Node, Node)>;
-    type Paths = Vec<(Node, Node)>;
+    type Paths = HashMap<Node, Node>;
 
     // Helper functions
 
@@ -730,7 +730,8 @@ fn day_09(input: &str) {
                     }
                     break;
                 }
-                paths.push((*start, *end))
+                paths.insert(*start, *end);
+                paths.insert(*end, *start);
             });
     }
 
@@ -783,28 +784,23 @@ fn day_09(input: &str) {
     condition). Then fill in madatory pieces. Repeat until all holes are
     filled. */
     let mut paths = Paths::new();
-    let mut ends = HashMap::<Node, Node>::new();
     let mut proposals = Proposals::with_capacity(2);
     build_paths(&graph, &holes, &mut paths);
-    while paths.len() > 1 {
-        ends.clear();
-        let pairs = paths
-            .drain(..)
-            .flat_map(|(start, end)| [(start, end), (end, start)].into_iter());
-        ends.extend(pairs);
-        'outer: for &node in ends.keys() {
+    while paths.len() > 2 {
+        'outer: for &node in paths.keys() {
             propose(&graph, node, &mut proposals);
-            let (mut take, mut taken) = (false, ((0, 0), (0, 0)));
-            for proposal in &proposals {
-                if proposal.0 != ends[&node] && proposal.1 != ends[&node] {
+            let (mut take, mut i_take) = (false, 0);
+            for (i, proposal) in proposals.iter().enumerate() {
+                // Additional check: does new piece close a path?
+                if proposal.0 != paths[&node] && proposal.1 != paths[&node] {
                     if take {
                         continue 'outer;
                     }
-                    (take, taken) = (true, *proposal);
+                    (take, i_take) = (true, i);
                 }
             }
             if take {
-                let (node_0, node_1) = taken;
+                let (node_0, node_1) = proposals[i_take];
                 graph.entry(node).and_modify(|nodes| {
                     nodes.extend([node_0, node_1]);
                 });
