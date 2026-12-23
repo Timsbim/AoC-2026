@@ -718,8 +718,7 @@ fn day_09(input: &str) {
             'outer: while graph.contains_key(end) {
                 for node in &graph[end] {
                     if Some(node) != last {
-                        last = Some(end);
-                        end = node;
+                        (last, end) = (Some(end), node);
                         continue 'outer;
                     }
                 }

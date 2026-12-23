@@ -419,8 +419,7 @@ def day_09(file_path):
             while end in graph:
                 for p in graph[end]:
                     if p != last:
-                        last = end
-                        end = p
+                        last, end = end, p
                         break
                 else:
                     break
