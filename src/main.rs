@@ -556,12 +556,11 @@ fn day_09(input: &str) {
     const LEFT: Direction = (0, -1);
     const RIGHT: Direction = (0, 1);
     type Piece = (Direction, Direction);
-    type Pieces = Vec<Piece>;
     type Node = (T, T);
     type Nodes = HashSet<Node>;
     type Graph = HashMap<Node, Nodes>;
-    type Edge = (Node, Node);
-    type Paths = Vec<Edge>;
+    type Proposals = Vec<(Node, Node)>;
+    type Paths = Vec<(Node, Node)>;
 
     // Helper functions
 
@@ -607,8 +606,8 @@ fn day_09(input: &str) {
             .sum()
     }
 
-    fn propose(graph: &Graph, node: Node, proposal: &mut Pieces) {
-        proposal.clear();
+    fn propose(graph: &Graph, node: Node, proposals: &mut Proposals) {
+        proposals.clear();
 
         if let Some(nodes) = graph.get(&node)
             && nodes.len() == 2
@@ -678,25 +677,31 @@ fn day_09(input: &str) {
             .into_iter()
             .enumerate()
             .filter(|(_, take)| *take)
-            .map(|(i, _)| pieces[i]);
-        proposal.extend(takes);
+            .map(|(i, _)| {
+                let (d0, d1) = pieces[i];
+                (shift(node, d0), shift(node, d1))
+            });
+        proposals.extend(takes);
     }
 
     fn fill(graph: &mut Graph, holes: &mut Nodes) {
-        let mut proposal = Pieces::with_capacity(4);
+        let mut proposals = Proposals::with_capacity(4);
         let mut removed = Nodes::new();
         loop {
             for &node in holes.iter() {
-                propose(graph, node, &mut proposal);
-                if proposal.len() != 1 {
+                propose(graph, node, &mut proposals);
+                if proposals.len() != 1 {
                     continue;
                 }
-                let (d0, d1) = proposal[0];
-                let (node_0, node_1) = (shift(node, d0), shift(node, d1));
-                graph.get_mut(&node).unwrap().extend([node_0, node_1]);
+                let (node_0, node_1) = proposals[0];
+                graph.entry(node).and_modify(|nodes| {
+                    nodes.extend([node_0, node_1]);
+                });
                 removed.insert(node);
                 for node_2 in [node_0, node_1].into_iter() {
-                    graph.get_mut(&node_2).unwrap().insert(node);
+                    graph.entry(node_2).and_modify(|nodes| {
+                        nodes.insert(node);
+                    });
                     if holes.contains(&node_2) && graph[&node_2].len() > 1 {
                         removed.insert(node_2);
                     }
@@ -775,7 +780,7 @@ fn day_09(input: &str) {
     // Part 2: reduce paths until only one is remaining => solution of part 2
     let mut paths = Paths::new();
     let mut ends = HashMap::<Node, Node>::new();
-    let mut proposal = Pieces::with_capacity(2);
+    let mut proposals = Proposals::with_capacity(2);
     build_paths(&graph, &holes, &mut paths);
     while paths.len() > 1 {
         ends.clear();
@@ -784,21 +789,21 @@ fn day_09(input: &str) {
             .flat_map(|(start, end)| [(start, end), (end, start)].into_iter());
         ends.extend(pairs);
         'outer: for &node in ends.keys() {
-            propose(&graph, node, &mut proposal);
+            propose(&graph, node, &mut proposals);
             let (mut take, mut taken) = (false, ((0, 0), (0, 0)));
-            for piece in &proposal {
-                let (d0, d1) = piece;
-                let (node_0, node_1) = (shift(node, *d0), shift(node, *d1));
-                if node_0 != ends[&node] && node_1 != ends[&node] {
+            for proposal in &proposals {
+                if proposal.0 != ends[&node] && proposal.1 != ends[&node] {
                     if take {
                         continue 'outer;
                     }
-                    (take, taken) = (true, (node_0, node_1));
+                    (take, taken) = (true, *proposal);
                 }
             }
             if take {
                 let (node_0, node_1) = taken;
-                graph.get_mut(&node).unwrap().extend([node_0, node_1]);
+                graph.entry(node).and_modify(|nodes| {
+                    nodes.extend([node_0, node_1]);
+                });
                 holes.remove(&node);
                 for node_2 in [node_0, node_1].into_iter() {
                     graph.entry(node_2).or_default().insert(node);
