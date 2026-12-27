@@ -367,7 +367,7 @@ fn day_10(input: &str) {
     type Node = (T, T);
     type Nodes = HashSet<Node>;
     type Graph = HashMap<Node, Nodes>;
-    type Distances = HashMap<Node, T>;
+    type Distances = HashMap<(Node, T), T>;
     // For part 2
     type MultiNode = [Node; 12];
     type MultiNodes = HashSet<MultiNode>;
@@ -418,19 +418,36 @@ fn day_10(input: &str) {
 
     fn distances(graph: &Graph, start: Node) -> Distances {
         /* Essentially Djikstra */
-        let mut dists = Distances::from([(start, 0)]);
+        let mut dists = Distances::from_iter((0..5).map(move |n| ((start, n), 0)));
         let mut heap = BinaryHeap::from([(INF, start)]);
         let mut on_heap = Nodes::from([start]);
 
         while let Some((_, current)) = heap.pop() {
             on_heap.remove(&current);
-            let dist = dists.get(&current).map(|&d| d + 1).unwrap_or(INF);
-            graph[&current].iter().for_each(|neighbor| {
-                if dist < *dists.get(neighbor).unwrap_or(&INF) {
-                    dists.insert(*neighbor, dist);
-                    if !on_heap.contains(neighbor) {
-                        heap.push((INF - dist, *neighbor));
-                        on_heap.insert(*neighbor);
+            let dist = dists.get(&(current, 0)).map(|&d| d + 1).unwrap_or(INF);
+            graph[&current].iter().for_each(|&neighbor| {
+                if dist < *dists.get(&(neighbor, 0)).unwrap_or(&INF) {
+                    let dir = match (neighbor.0 + 1 - current.0, neighbor.1 + 1 - current.1) {
+                        (0, 1) => 1,
+                        (2, 1) => 2,
+                        (1, 0) => 3,
+                        (1, 2) => 4,
+                        _ => unreachable!(),
+                    };
+                    for n in 0..5 {
+                        let dist = if n == 0 {
+                            dist
+                        } else if n == dir {
+                            dists[&(current, n)] + 1
+                        } else {
+                            dists[&(current, n)]
+                        };
+                        dists.insert((neighbor, n), dist);
+                    }
+
+                    if !on_heap.contains(&neighbor) {
+                        heap.push((INF - dist, neighbor));
+                        on_heap.insert(neighbor);
                     }
                 }
             });
@@ -453,7 +470,7 @@ fn day_10(input: &str) {
     // Part 1: individual distances added up per region and then multiplied
     let solution_1 = distss
         .iter()
-        .map(|ds| ds.iter().map(|d| d[&(0, 0)]).sum::<T>())
+        .map(|ds| ds.iter().map(|d| d[&((0, 0), 0)]).sum::<T>())
         .product::<T>();
     println!(" 1.) {solution_1}");
     assert_eq!(solution_1, 63951003648);
@@ -492,10 +509,14 @@ fn day_10(input: &str) {
     /* Guess the distance from the multi-node to the multi-shelter: maximum
     over indiviual distances. Used for the heuristic in the A* algorithm. */
     fn guess(distss: &[Distances], mnode: MultiNode) -> T {
-        zip(distss.iter(), mnode.iter())
-            .map(|(dists, node)| dists[node])
-            .max()
-            .unwrap()
+        (1..5)
+            .map(|dir| {
+                zip(distss.iter(), mnode.iter().copied())
+                    .map(move |(dists, node)| dists[&(node, dir)])
+                    .max()
+                    .unwrap()
+            })
+            .sum()
     }
 
     fn multi_distances(

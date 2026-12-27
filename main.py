@@ -2,8 +2,8 @@ import heapq
 from collections import Counter
 from functools import partial, reduce
 from itertools import cycle, product
-from math import ceil, prod, sqrt, inf
-from operator import itemgetter, add, sub, gt, lt
+from math import ceil, inf, prod, sqrt
+from operator import add, gt, itemgetter, lt, sub
 from pathlib import Path
 
 
@@ -17,7 +17,7 @@ def day_12(file_path):
             for room in file
                 .read()
                 .translate({ord('"'): None, ord(":"): None})
-                .lstrip("Room ")
+                .removeprefix("Room ")
                 .split("Room ")
         ]
     ROOMS = {
@@ -30,7 +30,6 @@ def day_12(file_path):
 
     # Constants
     DIM = 19
-    MID = DIM // 2
 
     # Helper functions
 
@@ -151,9 +150,7 @@ def day_11(file_path):
 
     acc = 2026
     for instruction in instructions:
-        if len(instruction) == 1:
-            acc = instruction[0](acc)
-        elif instruction[1](acc):
+        if len(instruction) == 1 or instruction[1](acc):
             acc = instruction[0](acc)
 
     solution = acc
@@ -232,8 +229,10 @@ def day_10(file_path):
     # Helper functions
 
     def distances(graph, start):
-        """ Essentially Djikstra """
-        dists, heap, on_heap = {start: 0}, [(0, start)], {start}
+        """ Essentially Djikstra with keeping track of directional moves too """
+        #dists = {start: 0, (start, 0): 0, (start, 1): 0, (start, 2): 0, (start, 3): 0}#
+        dists = dict.fromkeys((start, (start, 0), (start, 1), (start, 2), (start, 3)), 0)
+        heap, on_heap = [(0, start)], {start}
         heapq.heapify(heap)
         while heap:
             _, current = heapq.heappop(heap)
@@ -242,11 +241,44 @@ def day_10(file_path):
                 dist = dists.get(current, inf) + 1
                 if dist < dists.get(neighbor, inf):
                     dists[neighbor] = dist
+                    for dir in 0, 1, 2, 3:
+                        dists[neighbor, dir] = dists[current, dir]
+                    match (neighbor[0] - current[0], neighbor[1] - current[1]):
+                        case (-1,  0): dists[neighbor, 0] += 1
+                        case ( 1,  0): dists[neighbor, 1] += 1
+                        case ( 0, -1): dists[neighbor, 2] += 1
+                        case ( 0,  1): dists[neighbor, 3] += 1
                     if neighbor not in on_heap:
                         heapq.heappush(heap, (dist, neighbor))
                         on_heap.add(neighbor)
 
         return dists
+
+    def distances(graph, start):
+        """ Essentially Djikstra with keeping track of directional moves too """
+        dists = dict.fromkeys(((start, n) for n in range(5)), 0)
+        heap, on_heap = [(0, start)], {start}
+        heapq.heapify(heap)
+        while heap:
+            _, current = heapq.heappop(heap)
+            on_heap.remove(current)
+            for neighbor in graph[current]:
+                dist = dists.get((current, 0), inf) + 1
+                if dist < dists.get((neighbor, 0), inf):
+                    dists[neighbor, 0] = dist
+                    for dir in 1, 2, 3, 4:
+                        dists[neighbor, dir] = dists[current, dir]
+                    match (neighbor[0] - current[0], neighbor[1] - current[1]):
+                        case (-1,  0): dists[neighbor, 1] += 1
+                        case ( 1,  0): dists[neighbor, 2] += 1
+                        case ( 0, -1): dists[neighbor, 3] += 1
+                        case ( 0,  1): dists[neighbor, 4] += 1
+                    if neighbor not in on_heap:
+                        heapq.heappush(heap, (dist, neighbor))
+                        on_heap.add(neighbor)
+
+        return dists
+
 
     def neighbors(graphs, ps):
         for dr, dc in DRC:
@@ -258,10 +290,14 @@ def day_10(file_path):
                 yield qs
 
     def guess(shelter_dists, ps):
-        return max(sds[p] for sds, p in zip(shelter_dists, ps))
+        return sum(
+            max(sds[p, dir] for sds, p in zip(shelter_dists, ps))
+            for dir in (1, 2, 3, 4)
+        )
 
     def multi_distance(graphs, start, end, guess):
-        """ Essentially A* with maximal individual distance from shelter as heuristic """
+        """ Essentially A* with sum of maximal individual directional distances
+        from shelter as heuristic """
         ns = partial(neighbors, graphs)
         dists, heap, on_heap = {start: 0}, [(guess(start), start)], {start}
         heapq.heapify(heap)
@@ -308,7 +344,7 @@ def day_10(file_path):
         tuple(distances(g, shelter) for g in gs)
         for shelter, gs in regions
     )
-    solution_1 = prod(sum(ds[0, 0] for ds in sds) for sds in shelter_dists)
+    solution_1 = prod(sum(ds[(0, 0), 0] for ds in sds) for sds in shelter_dists)
     print(f" 1) {solution_1}")
     assert solution_1 == 63951003648
 
@@ -463,12 +499,12 @@ def day_09(file_path):
             for path in paths
             for pair in (path, (path[1], path[0]))
         )
-        for p in ends:
+        for p, q in ends.items():
             proposal = propose(graph, p)
             take = []
             for drc0, drc1 in proposal:
                 q0, q1 = move(p, drc0), move(p, drc1)
-                if q0 != ends[p] and q1 != ends[p]:
+                if q0 != q and q1 != q:
                     take.append((q0, q1))
             if len(take) == 1:
                 q0, q1 = take[0]
@@ -866,7 +902,7 @@ def day_03(file_path):
     # Part 1
     num_squares = sum(
         MAP[r1 := r0 + drc][c0] == "#"
-            and MAP[r0][c1 := c0 + drc] == "#"
+            and line[c1 := c0 + drc] == "#"
             and MAP[r1][c1] == "#"
         for r0, line in enumerate(MAP)
         for c0, ch in enumerate(line)
@@ -884,7 +920,7 @@ def day_03(file_path):
         for r0, line in enumerate(MAP)
         for c0, ch in enumerate(line)
         if ch == "#"
-        for dr in range(0, min(ROWS - r0, c0 + 1))
+        for dr in range(min(ROWS - r0, c0 + 1))
         for dc in range(1, min(COLS - c0, ROWS - r0 - dr))
     )
     print(f" 2.) {num_squares}")
