@@ -756,7 +756,7 @@ fn day_09(input: &str) {
             });
     }
 
-    let mut graph: Graph = input //= Graph::new();
+    let mut graph: Graph = input
         .lines()
         .enumerate()
         .flat_map(|(r, row)| {

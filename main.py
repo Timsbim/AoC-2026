@@ -361,164 +361,158 @@ def day_10(file_path):
 def day_09(file_path):
     # Preparation
 
-    # Reading input
-    with open(file_path, "r") as file:
-        MAINBOARD = file.read().splitlines()
-
     # Constants
     TIMES = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
     UP, DOWN, LEFT, RIGHT = (-1, 0), (1, 0), (0, -1), (0, 1)
-    MAP = {
-        "|": (UP, DOWN), (UP, DOWN): "|", (DOWN, UP): "|",
-        "J": (UP, LEFT), (UP, LEFT): "J", (LEFT, UP): "J",
-        "L": (UP, RIGHT), (UP, RIGHT): "L", (RIGHT, UP): "L",
-        "7": (DOWN, LEFT), (DOWN, LEFT): "7", (LEFT, DOWN): "7",
-        "F": (DOWN, RIGHT), (DOWN, RIGHT): "F", (RIGHT, DOWN): "F",
-        "-": (LEFT, RIGHT), (LEFT, RIGHT): "-", (RIGHT, LEFT): "-",
-    }
 
     # Helper functions
 
-    def timing(graph):
-        time = 0
-        for (r0, c0), ns in graph.items():
-            if len(ns) <= 1:
-                continue
-            m = 1 + r0 + c0 * 1_000
-            time += TIMES[MAP[tuple((r1 - r0, c1 - c0) for r1, c1 in ns)]] * m
-
-        return time
+    def print_board(traces):
+        for r in range(ROWS):
+            print("".join(traces.get((r, c), "#") for c in range(COLS)))
 
     def move(p0, p1):
         return p0[0] + p1[0], p0[1] + p1[1]
 
-    def propose(graph, p):
-        if len(graph[p]) > 1:  # Already set
-            return ()
-        # {"|", "J", "L", "7", "F", "-"}
-        pieces = {
-            (UP, DOWN),
-            (UP, LEFT), (UP, RIGHT),
-            (DOWN, LEFT), (DOWN, RIGHT),
-            (LEFT, RIGHT)
-        }
-        q = move(p, UP)  # UP
-        if (nodes := graph.get(q)) is None or len(nodes) > 1:
-            if nodes is None or p not in graph[q]: # Block => exclude |JL
-                pieces.difference_update(((UP, DOWN), (UP, LEFT), (UP, RIGHT)))
-            else:  # => exclude 7F-
-                pieces.difference_update(((DOWN, LEFT), (DOWN, RIGHT), (LEFT, RIGHT)))
-        q = move(p, DOWN)  # DOWN
-        if (nodes := graph.get(q)) is None or len(nodes) > 1:
-            if nodes is None or p not in graph[q]: # Block => exclude |7F
-                pieces.difference_update(((UP, DOWN), (DOWN, LEFT), (DOWN, RIGHT)))
-            else:  # => exclude JL-
-                pieces.difference_update(((UP, LEFT), (UP, RIGHT), (LEFT, RIGHT)))
-        q = move(p, LEFT)  # LEFT
-        if (nodes := graph.get(q)) is None or len(nodes) > 1:
-            if nodes is None or p not in graph[q]: # Block => exclude J7-
-                pieces.difference_update(((UP, LEFT), (DOWN, LEFT), (LEFT, RIGHT)))
-            else:  # => exclude |FL
-                pieces.difference_update(((UP, DOWN), (UP, RIGHT), (DOWN, RIGHT)))
-        q = move(p, RIGHT)  # RIGHT
-        if (nodes := graph.get(q)) is None or len(nodes) > 1:
-            if nodes is None or p not in graph[q]: # Block => exclude LF-
-                pieces.difference_update(((UP, RIGHT), (DOWN, RIGHT), (LEFT, RIGHT)))
-            else:  # => exclude |J7
-                pieces.difference_update(((UP, DOWN), (UP, LEFT), (DOWN, LEFT)))
+    def dist(p0, p1):
+        return abs(p0[0] - p1[0]) + abs(p0[1] -p1[1])
 
-        return tuple(pieces)
+    def timing(traces):
+        return sum(
+            TIMES[trace] * (1 + r + c * 1_000)
+            for (r, c), trace in traces.items()
+            if trace != "."
+        )
 
-    def fill(graph, holes):
+    def to_nodes(position, trace):
+        r, c = position[0] * 2, position[1] * 2
+        match trace:
+            case "|": return (r - 1, c), (r + 1, c)
+            case "J": return (r - 1, c), (r, c - 1)
+            case "L": return (r - 1, c), (r, c + 1)
+            case "7": return (r + 1, c), (r, c - 1)
+            case "F": return (r + 1, c), (r, c + 1)
+            case "-": return (r, c - 1), (r, c + 1)
+
+    def propose(traces, p):
+        proposal = {"|", "J", "L", "7", "F", "-"}
+        trace = traces.get(move(p, UP), "#")  # UP
+        if trace in "JL-#":  # Block upwards => exclude IJL
+            proposal.difference_update("|JL")
+        elif trace != ".":  # => exclude 7F-
+            proposal.difference_update("7F-")
+        trace = traces.get(move(p, DOWN), "#")  # DOWN
+        if trace in "7F-#": # Block downwards => exclude |7F
+            proposal.difference_update("|7F")
+        elif trace != ".":  # => exclude JL-
+            proposal.difference_update("JL-")
+        trace = traces.get(move(p, LEFT), "#")  # LEFT
+        if trace in "|J7#": # Block to the left => exclude J7-
+            proposal.difference_update("J7-")
+        elif trace != ".":  # => exclude |FL
+            proposal.difference_update("|FL")
+        trace = traces.get(move(p, RIGHT), "#")  # RIGHT
+        if trace in "|LF#": # Block to the right => exclude LF-
+            proposal.difference_update("LF-")
+        elif trace != ".":  # => exclude |J7
+            proposal.difference_update("|J7")
+
+        return tuple(proposal)
+
+    def fill(traces, missing, connects):
         while True:
             removed = set()
-            for p in holes:
-                if len(proposal := propose(graph, p)) == 1:
-                    drc0, drc1 = proposal[0]
-                    q0, q1 = move(p, drc0), move(p, drc1)
-                    graph[p].update((q0, q1))
+            for p in missing:
+                if len(proposal := propose(traces, p)) == 1:
+                    trace = proposal[0]
+                    traces[p] = trace
+                    n1, n2 = to_nodes(p, trace)
+                    connect(connects, n1, n2)
                     removed.add(p)
-                    for q in q0, q1:
-                        graph[q].add(p)
-                        if q in holes and len(graph[q]) > 1:
-                            removed.add(q)
             if len(removed) == 0:
                 break
-            holes -= removed
+            missing.difference_update(removed)
 
-    def build_paths(graph, holes):
-        paths = []
-        starts = {p for p in holes if len(graph[p]) == 1}
-        while starts:
-            start = starts.pop()
-            last, end = None, start
-            while end in graph:
-                for p in graph[end]:
-                    if p != last:
-                        last, end = end, p
-                        break
-                else:
-                    break
-            paths.append((start, end))
+    def connect(connects, n1, n2):
+        if n1 in connects and n2 in connects:
+            # n0 <=> n1 <=> n2 <=> n3
+            n0, n3 = connects[n1], connects[n2]
+            del connects[n1]
+            del connects[n2]
+            connects[n0], connects[n3] = n3, n0
+        elif n1 in connects:
+            # n0 <=> n1 <=> n2
+            n0 = connects[n1]
+            del connects[n1]
+            connects[n0], connects[n2] = n2, n0
+        elif n2 in connects:
+            # n1 <=> n2 <=> n3
+            n3 = connects[n2]
+            del connects[n2]
+            connects[n1], connects[n3] = n3, n1
+        else:
+            connects[n1], connects[n2] = n2, n1
 
-        return tuple(paths)
+    def check(n1, n2):
+        if dist(n1, n2) != 2:
+            return False
+        if n1[0] == n2[0]:
+            return n1[1] % 2 == 1
+        if n1[1] == n2[1]:
+            return n1[0] % 2 == 1
+        return True
 
-    # Solution
-
-    # Built the base graph based on the mainboard
-    graph = {}
+    # Reading input
+    with open(file_path, "r") as file:
+        MAINBOARD = file.read().splitlines()
+    ROWS, COLS = len(MAINBOARD), len(MAINBOARD[0])
+    traces, missing, connects = {}, set(), {}
     for r, row in enumerate(MAINBOARD):
         for c, ch in enumerate(row):
             p = r, c
             match ch:
                 case "#": continue
                 case ".":
-                    graph.setdefault(p, set())
-                    continue
-                case "|": q0, q1 = move(p, UP), move(p, DOWN)
-                case "J": q0, q1 = move(p, UP), move(p, LEFT)
-                case "L": q0, q1 = move(p, UP), move(p, RIGHT)
-                case "7": q0, q1 = move(p, DOWN), move(p, LEFT)
-                case "F": q0, q1 = move(p, DOWN), move(p, RIGHT)
-                case "-": q0, q1 = move(p, LEFT), move(p, RIGHT)
-            graph.setdefault(p, set()).update((q0, q1))
-            graph.setdefault(q0, set()).add(p)
-            graph.setdefault(q1, set()).add(p)
+                    traces[p] = ch
+                    missing.add(p)
+                case trace:
+                    traces[p] = ch
+                    n1, n2 = to_nodes(p, trace)
+                    connect(connects, n1, n2)
 
-    # Part 1: first mandatory hole filling
-    holes = {p for p, ns in graph.items() if len(ns) <= 1}
-    fill(graph, holes)
-    solution_1 = timing(graph)
+    # First mandatory filling of missing traces
+    fill(traces, missing, connects)
+    solution_1 = timing(traces)
+    print(f" 1.) {solution_1}")
     assert solution_1 == 8091056495
 
-    # Part 2: reduce paths until only one is remaining => solution of part 2
-    paths = build_paths(graph, holes)
-    while len(paths) > 1:
-        ends = dict(
-            pair
-            for path in paths
-            for pair in (path, (path[1], path[0]))
-        )
-        for p, q in ends.items():
-            proposal = propose(graph, p)
+    # Part 2 strategy: try to fit in pieces at the ends of the already
+    # existing paths in the graph **without closing them** (that's an extra
+    # condition). Then fill in madatory pieces. Repeat until all holes are
+    # filled.
+    while True:
+        removed = set()
+        for p in missing:
             take = []
-            for drc0, drc1 in proposal:
-                q0, q1 = move(p, drc0), move(p, drc1)
-                if q0 != q and q1 != q:
-                    take.append((q0, q1))
+            for trace in propose(traces, p):
+                n1, n2 = to_nodes(p, trace)
+                if (
+                    n1 in connects and check(connects[n1], n2)
+                    or n2 in connects and check(connects[n2], n1)
+                ):
+                    continue
+                take.append((trace, n1, n2))
             if len(take) == 1:
-                q0, q1 = take[0]
-                graph[p].update((q0, q1))
-                holes.remove(p)
-                for q in (q0, q1):
-                    graph.setdefault(q, set()).add(p)
-                    if q in holes and len(graph[q]) > 1:
-                        holes.remove(q)
+                trace, n1, n2 = take[0]
+                traces[p] = trace
+                connect(connects, n1, n2)
+                removed.add(p)
+        if not removed:
+            break
+        missing.difference_update(removed)
+        fill(traces, missing, connects)
 
-        fill(graph, holes)
-        paths = build_paths(graph, holes)  # Todo: paths don't have to be rebuilt from scratch
-
-    solution_2 = timing(graph)
+    solution_2 = timing(traces)
     print(f" 2.) {solution_2}")
     assert solution_2 == 8792628563
 
