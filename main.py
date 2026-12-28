@@ -454,13 +454,11 @@ def day_09(file_path):
             connects[n1], connects[n2] = n2, n1
 
     def check(n1, n2):
-        if dist(n1, n2) != 2:
-            return False
-        if n1[0] == n2[0]:
-            return n1[1] % 2 == 1
-        if n1[1] == n2[1]:
-            return n1[0] % 2 == 1
-        return True
+        return (
+            dist(n1, n2) == 2
+            and (n1[0] != n2[0] or n1[1] % 2 == 1)
+            and (n1[1] != n2[1] or n1[0] % 2 == 1)
+        )
 
     # Reading input
     with open(file_path, "r") as file:
