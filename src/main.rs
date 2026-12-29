@@ -3,6 +3,7 @@ use std::fmt::Write;
 use std::fs::File;
 use std::io::Read;
 use std::iter::{chain, successors, zip};
+use std::time::Instant;
 
 fn main() {
     // Preparation: set up buffers
@@ -29,7 +30,10 @@ fn main() {
             continue;
         }
         println!("Day {day}:");
+        let start = Instant::now();
         func(&input);
+        let milliseconds = start.elapsed().as_millis();
+        println!(" => Timing: {milliseconds} milliseconds");
     }
 }
 

@@ -5,6 +5,7 @@ from itertools import cycle, product
 from math import ceil, inf, prod, sqrt
 from operator import add, gt, itemgetter, lt, sub
 from pathlib import Path
+from time import perf_counter
 
 
 def day_12(file_path):
@@ -977,8 +978,11 @@ DAYS = (
     day_12
 )
 
-
 if __name__ == "__main__":
     for day, func in enumerate(DAYS, start=1):
         print(f"Day {day}:")
+        start = perf_counter()
         func(Path(f"input/day_{day:02}.txt"))
+        end = perf_counter()
+        milliseconds = int((end - start) * 1_000)
+        print(f" => Timing: {milliseconds} milliseconds")
