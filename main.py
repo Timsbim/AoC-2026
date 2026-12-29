@@ -3,6 +3,7 @@ from collections import Counter
 from functools import partial, reduce
 from itertools import cycle, product
 from math import ceil, inf, prod, sqrt
+from multiprocessing import Pool
 from operator import add, gt, itemgetter, lt, sub
 from pathlib import Path
 from time import perf_counter
@@ -219,13 +220,54 @@ def day_11(file_path):
     assert solution == 165854596323440
 
 
+""" Day 10: structured differently due to multiprocessing """
+
+# Constants
+DRC = (0, -1), (-1, 0), (0, 1), (1, 0)
+
+
+def day_10_multi_distance(graphs, start, end, guess):
+    """ Essentially A* with sum of maximal individual directional distances
+    from shelter as heuristic """
+
+    def neighbors(graphs, ps):
+        for dr, dc in DRC:
+            qs = tuple(
+                q if (q := (r + dr, c + dc)) in graph[r, c] else (r, c)
+                for (r, c), graph in zip(ps, graphs)
+            )
+            if qs != ps:
+                yield qs
+
+    ns = partial(neighbors, graphs)
+    dists, heap, on_heap = {start: 0}, [(guess(start), start)], {start}
+    heapq.heapify(heap)
+    while heap:
+        _, current = heapq.heappop(heap)
+        if current == end:
+            return dists[end]
+        on_heap.remove(current)
+        for neighbor in ns(current):
+            dist = dists.get(current, inf) + 1
+            if dist < dists.get(neighbor, inf):
+                dists[neighbor] = dist
+                if neighbor not in on_heap:
+                    dist += guess(neighbor)
+                    heapq.heappush(heap, (dist, neighbor))
+                    on_heap.add(neighbor)
+
+
+def day_10_guess(shelter_dists, ps):
+    return sum(
+        max(sds[p, dir] for sds, p in zip(shelter_dists, ps))
+        for dir in (1, 2, 3, 4)
+    )
+
+
 def day_10(file_path):
     # Preparation
     with open(file_path, "r") as file:
         BLOCKS = file.read().split("\n\n")
-
-    # Constants
-    DRC = (0, -1), (-1, 0), (0, 1), (1, 0)
 
     # Helper functions
 
@@ -253,41 +295,6 @@ def day_10(file_path):
                         on_heap.add(neighbor)
 
         return dists
-
-    def neighbors(graphs, ps):
-        for dr, dc in DRC:
-            qs = tuple(
-                q if (q := (r + dr, c + dc)) in graph[r, c] else (r, c)
-                for (r, c), graph in zip(ps, graphs)
-            )
-            if qs != ps:
-                yield qs
-
-    def guess(shelter_dists, ps):
-        return sum(
-            max(sds[p, dir] for sds, p in zip(shelter_dists, ps))
-            for dir in (1, 2, 3, 4)
-        )
-
-    def multi_distance(graphs, start, end, guess):
-        """ Essentially A* with sum of maximal individual directional distances
-        from shelter as heuristic """
-        ns = partial(neighbors, graphs)
-        dists, heap, on_heap = {start: 0}, [(guess(start), start)], {start}
-        heapq.heapify(heap)
-        while heap:
-            _, current = heapq.heappop(heap)
-            if current == end:
-                return dists[end]
-            on_heap.remove(current)
-            for neighbor in ns(current):
-                dist = dists.get(current, inf) + 1
-                if dist < dists.get(neighbor, inf):
-                    dists[neighbor] = dist
-                    if neighbor not in on_heap:
-                        dist += guess(neighbor)
-                        heapq.heappush(heap, (dist, neighbor))
-                        on_heap.add(neighbor)
 
     # Build the regions
     regions = []
@@ -323,13 +330,18 @@ def day_10(file_path):
     assert solution_1 == 63951003648
 
     # Part 2: dertermine mulit-distance
-    solution_2 = 1
-    for (shelter, gs), sds in zip(regions, shelter_dists):
-        start = tuple((0, 0) for _ in range(len(gs)))
-        end = tuple(shelter for _ in range(len(gs)))
-        solution_2 *= multi_distance(gs, start, end, partial(guess, sds))
-    print(f" 2) {solution_2}")
-    assert solution_2 == 1214024760
+    with Pool(6) as pool:
+        results = []
+        for (shelter, gs), sds in zip(regions, shelter_dists):
+            start = tuple((0, 0) for _ in range(len(gs)))
+            end = tuple(shelter for _ in range(len(gs)))
+            results.append(pool.apply_async(
+                day_10_multi_distance,
+                (gs, start, end, partial(day_10_guess, sds))
+            ))
+        solution_2 = prod(res.get() for res in results)
+        print(f" 2) {solution_2}")
+        assert solution_2 == 1214024760
 
 
 def day_09(file_path):
