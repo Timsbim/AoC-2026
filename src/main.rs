@@ -3,6 +3,7 @@ use std::fmt::Write;
 use std::fs::File;
 use std::io::Read;
 use std::iter::{chain, successors, zip};
+use std::thread::spawn;
 use std::time::Instant;
 
 fn main() {
@@ -178,7 +179,7 @@ fn day_12(input: &str) {
         .map(|room| (room.name, distances(&room.graph, &room.weights, true)))
         .collect();
     let layer = successors(Some(base_layer), |layer| {
-        let layer = rooms
+        let handles: Vec<_> = rooms
             .iter()
             .map(|room| {
                 let mut r = 0;
@@ -199,8 +200,13 @@ fn day_12(input: &str) {
                         (graph, weights)
                     },
                 );
-                (room.name, distances(&graph, &weights, false))
+                let handle = spawn(move || distances(&graph, &weights, false));
+                (room.name, handle)
             })
+            .collect();
+        let layer: Layer = handles
+            .into_iter()
+            .map(|(name, handle)| (name, handle.join().unwrap()))
             .collect();
         Some(layer)
     })
@@ -558,14 +564,18 @@ fn day_10(input: &str) {
     assert_eq!(solution_1, 63951003648);
 
     // Part 2: now with multinodes
-    let solution_2 = zip(regions.iter(), distss.iter())
+    let handles: Vec<_> = zip(regions.into_iter(), distss.into_iter())
         .map(|((shelter, graphs), dists)| {
             let (start, mut end) = ([(0, 0); 12], [(0, 0); 12]);
             (0..graphs.len()).for_each(|i| {
-                end[i] = *shelter;
+                end[i] = shelter;
             });
-            multi_distances(graphs, dists, start, end)
+            spawn(move || multi_distances(&graphs, &dists, start, end))
         })
+        .collect();
+    let solution_2 = handles
+        .into_iter()
+        .map(|handle| handle.join().unwrap())
         .product::<T>();
     println!(" 2.) {solution_2}");
     assert_eq!(solution_2, 1214024760)
