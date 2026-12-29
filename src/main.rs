@@ -234,7 +234,6 @@ fn solution_12(input: &str) {
     .unwrap();
 
     let solution_1 = layer[&'T'][&((1, 0), (1, 2))] - 1;
-    //solution!(1, solution_1);
     solution!(1, solution_1);
     assert_eq!(solution_1, 951767742853854);
     solution!(2, "No part 2, just a star");
