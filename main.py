@@ -9,7 +9,11 @@ from pathlib import Path
 from time import perf_counter
 
 
-def day_12(file_path):
+# Format string for solution output
+FMT = "    Part {}: {} ★"
+
+
+def solution_12(file_path):
     # Preparation
 
     # Reading input
@@ -118,13 +122,13 @@ def day_12(file_path):
             cs_next[name] = distance(graph, weights)
         cs = cs_next
 
-    solution = cs["T"][(0, -1), (0, 1)] - 1
-    print(f" 1.) {solution}")
-    assert solution == 951767742853854
-    print(" 2.) No part 2, just pure joy :)")
+    solution_1 = cs["T"][(0, -1), (0, 1)] - 1
+    print(FMT.format(1, solution_1))
+    assert solution_1 == 951767742853854
+    print(FMT.format(2, "No part 2, just a star"))
 
 
-def day_11(file_path):
+def solution_11(file_path):
     # Preparation
     with open(file_path, "r") as file:
         LINES = file.read().splitlines()
@@ -155,9 +159,9 @@ def day_11(file_path):
         if len(instruction) == 1 or instruction[1](acc):
             acc = instruction[0](acc)
 
-    solution = acc
-    print(f" 1.) {solution}")
-    assert solution == 5227723
+    solution_1 = acc
+    print(FMT.format(1, solution_1))
+    assert solution_1 == 5227723
 
     # Part 2: interval mapping
     intervals = {(-inf, inf): 1}
@@ -215,9 +219,9 @@ def day_11(file_path):
                             new_intervals[a, b] += n
         intervals = new_intervals
 
-    solution = sum(n for (a, b), n in intervals.items() if a < 2026 < b)
-    print(f" 2.) {solution}")
-    assert solution == 165854596323440
+    solution_2 = sum(n for (a, b), n in intervals.items() if a < 2026 < b)
+    print(FMT.format(2, solution_2))
+    assert solution_2 == 165854596323440
 
 
 """ Day 10: structured differently due to multiprocessing """
@@ -226,7 +230,7 @@ def day_11(file_path):
 DRC = (0, -1), (-1, 0), (0, 1), (1, 0)
 
 
-def day_10_multi_distance(graphs, start, end, guess):
+def solution_10_multi_distance(graphs, start, end, guess):
     """ Essentially A* with sum of maximal individual directional distances
     from shelter as heuristic """
 
@@ -257,14 +261,14 @@ def day_10_multi_distance(graphs, start, end, guess):
                     on_heap.add(neighbor)
 
 
-def day_10_guess(shelter_dists, ps):
+def solution_10_guess(shelter_dists, ps):
     return sum(
         max(sds[p, dir] for sds, p in zip(shelter_dists, ps))
         for dir in (1, 2, 3, 4)
     )
 
 
-def day_10(file_path):
+def solution_10(file_path):
     # Preparation
     with open(file_path, "r") as file:
         BLOCKS = file.read().split("\n\n")
@@ -326,7 +330,7 @@ def day_10(file_path):
         for shelter, gs in regions
     )
     solution_1 = prod(sum(ds[(0, 0), 0] for ds in sds) for sds in shelter_dists)
-    print(f" 1) {solution_1}")
+    print(FMT.format(1, solution_1))
     assert solution_1 == 63951003648
 
     # Part 2: dertermine mulit-distance
@@ -336,15 +340,15 @@ def day_10(file_path):
             start = tuple((0, 0) for _ in range(len(gs)))
             end = tuple(shelter for _ in range(len(gs)))
             results.append(pool.apply_async(
-                day_10_multi_distance,
-                (gs, start, end, partial(day_10_guess, sds))
+                solution_10_multi_distance,
+                (gs, start, end, partial(solution_10_guess, sds))
             ))
         solution_2 = prod(res.get() for res in results)
-        print(f" 2) {solution_2}")
-        assert solution_2 == 1214024760
+    print(FMT.format(2, solution_2))
+    assert solution_2 == 1214024760
 
 
-def day_09(file_path):
+def solution_09(file_path):
     # Preparation
 
     # Constants
@@ -462,7 +466,7 @@ def day_09(file_path):
     # First mandatory filling of missing traces
     fill(traces, missing, connects)
     solution_1 = timing(traces)
-    print(f" 1.) {solution_1}")
+    print(FMT.format(1, solution_1))
     assert solution_1 == 8091056495
 
     # Part 2 strategy: try to fit in pieces at the ends of the already
@@ -492,11 +496,11 @@ def day_09(file_path):
         fill(traces, missing, connects)
 
     solution_2 = timing(traces)
-    print(f" 2.) {solution_2}")
+    print(FMT.format(2, solution_2))
     assert solution_2 == 8792628563
 
 
-def day_08(file_path):
+def solution_08(file_path):
     # Preparation
     with open(file_path, "r") as file:
         line = next(file)
@@ -513,7 +517,7 @@ def day_08(file_path):
 
     # Part 1: straight forward
     solution_1 = string[PWD_START - 1: PWD_START - 1 + LEN]
-    print(f" 1.) {solution_1}")
+    print(FMT.format(1, solution_1))
     assert solution_1 == "qvbdtwnjwqjdtwqv"
 
     # Part 2: work back from endpoint
@@ -530,11 +534,11 @@ def day_08(file_path):
             i = START + n + ((n * (n + 1) // 2) - i - 1)  # Step back
         chars.append(string[i])
     solution_2 = "".join(chars)
-    print(f" 2.) {solution_2}")
+    print(FMT.format(2, solution_2))
     assert solution_2 == "vbwtwnjvbdtqwnjv"
 
 
-def day_07(file_path):
+def solution_07(file_path):
     # Reading input
     with open(file_path, "r") as file:
         lines = file.read()
@@ -642,14 +646,14 @@ def day_07(file_path):
     # Fetch solution for SHOVEL and X (lets hope they exist)
     i_shovel, i_X = POSITIONS["SHOVEL"], POSITIONS["X"]
     solution_1 = f"{solved[i_shovel]:.0f},{solved[i_shovel + 1]:.0f}"
-    print(f" 1.) {solution_1}")
+    print(FMT.format(1, solution_1))
     assert solution_1 == "19811,18879"
     solution_2 = f"{solved[i_X]:.0f},{solved[i_X + 1]:.0f}"
-    print(f" 2.) {solution_2}")
+    print(FMT.format(2, solution_2))
     assert solution_2 == "16335,17193"
 
 
-def day_06(file_path):
+def solution_06(file_path):
     # Preparation
 
     # Reading input
@@ -770,13 +774,13 @@ def day_06(file_path):
             solution_2 = f"{x + dx},{y + dy}"
             break
 
-    print(f" 1.) {solution_1}")
+    print(FMT.format(1, solution_1))
     assert solution_1 == 1282
-    print(f" 2.) {solution_2}")
+    print(FMT.format(2, solution_2))
     assert solution_2 == "42,37"
 
 
-def day_05(file_path):
+def solution_05(file_path):
     # Preparation
 
     # Helper functions
@@ -804,13 +808,13 @@ def day_05(file_path):
     FUNCS = tuple(map(to_func, BUTTONS))
 
     # Part 1
-    sum_numbers = sum({
+    solution_1 = sum({
         reduce(apply, combo, 0)
         for r in range(1, 4)
         for combo in product(FUNCS, repeat=r)
     })
-    print(f" 1.) {sum_numbers}")
-    assert sum_numbers == 25836
+    print(FMT.format(1, solution_1))
+    assert solution_1 == 25836
 
     # Part 2
     sum_numbers, numbers, last_numbers = 0, set(), [0]
@@ -823,11 +827,12 @@ def day_05(file_path):
                     next_numbers.append(m)
                     sum_numbers += m
         last_numbers = next_numbers
-    print(f" 2.) {sum_numbers}")
-    assert sum_numbers == 38417765
+    solution_2 = sum_numbers
+    print(FMT.format(2, solution_2))
+    assert solution_2 == 38417765
 
 
-def day_04(file_path):
+def solution_04(file_path):
     # Preparation
 
     # Reading input
@@ -855,17 +860,17 @@ def day_04(file_path):
         return code
 
     # Part 1
-    solution = sum(len(find(code)) for code in BARCODES)
-    print(f" 1.) {solution}")
-    assert solution == 8144
+    solution_1 = sum(len(find(code)) for code in BARCODES)
+    print(FMT.format(1, solution_1))
+    assert solution_1 == 8144
 
     # Part 2
-    solution = len(find("".join(BARCODES)))
-    print(f" 2.) {solution}")
-    assert solution == 1932
+    solution_2 = len(find("".join(BARCODES)))
+    print(FMT.format(2, solution_2))
+    assert solution_2 == 1932
 
 
-def day_03(file_path):
+def solution_03(file_path):
     # Preparation
     with open(file_path, "r") as file:
         lines = file.read().splitlines()
@@ -873,7 +878,7 @@ def day_03(file_path):
     MAP = [list(line) for line in lines]
 
     # Part 1
-    num_squares = sum(
+    solution_1 = sum(
         MAP[r1 := r0 + drc][c0] == "#"
             and line[c1 := c0 + drc] == "#"
             and MAP[r1][c1] == "#"
@@ -882,11 +887,11 @@ def day_03(file_path):
         if ch == "#"
         for drc in range(1, min(ROWS - r0, COLS - c0))
     )
-    print(f" 1.) {num_squares}")
-    assert num_squares == 306
+    print(FMT.format(1, solution_1))
+    assert solution_1 == 306
 
     # Part 2
-    num_squares = sum(
+    solution_2 = sum(
         MAP[r1 := r0 + dr][c1 := c0 + dc] == "#"
             and MAP[r1 + dc][c1 - dr] == "#"
             and MAP[r0 + dc][c0 - dr] == "#"
@@ -896,11 +901,11 @@ def day_03(file_path):
         for dr in range(min(ROWS - r0, c0 + 1))
         for dc in range(1, min(COLS - c0, ROWS - r0 - dr))
     )
-    print(f" 2.) {num_squares}")
-    assert num_squares == 1254
+    print(FMT.format(2, solution_2))
+    assert solution_2 == 1254
 
 
-def day_02(file_path):
+def solution_02(file_path):
     # Preparation
     with open(file_path, "r") as file:
         PROGRAM = file.read()
@@ -915,8 +920,9 @@ def day_02(file_path):
             steps += 1
             if s == c:
                 break
-    print(f" 1.) {steps}")
-    assert steps == 3937
+    solution_1 = steps
+    print(FMT.format(1, solution_1))
+    assert solution_1 == 3937
 
     # Part 2
     counts, colors = Counter(PROGRAM), list(COLORS)
@@ -926,11 +932,12 @@ def day_02(file_path):
             steps += dist + (count - 1) * 6
             dist = 6
         dist -= 1
-    print(f" 2.) {steps}")
-    assert steps == 6397
+    solution_2 = steps
+    print(FMT.format(2, solution_2))
+    assert solution_2 == 6397
 
 
-def day_01(file_path):
+def solution_01(file_path):
     # Preparation
     key, get = itemgetter(1), itemgetter(0)
     with open(file_path, "r") as file:
@@ -938,36 +945,42 @@ def day_01(file_path):
         NUMBERS = tuple(map(get, sorted(Counter(lines).items(), key=key)))
 
     # Part 1
-    solution = prod(map(int, NUMBERS[-3:]))
-    print(f" 1.) {solution}")
-    assert solution == 82169685
+    solution_1 = prod(map(int, NUMBERS[-3:]))
+    print(FMT.format(1, solution_1))
+    assert solution_1 == 82169685
 
     # Part 2
-    solution = prod(map(int, NUMBERS[:3]))
-    print(f" 2.) {solution}")
-    assert solution == 201179790
+    solution_2 = prod(map(int, NUMBERS[:3]))
+    print(FMT.format(2, solution_2))
+    assert solution_2 == 201179790
 
 
 DAYS = (
-    day_01,
-    day_02,
-    day_03,
-    day_04,
-    day_05,
-    day_06,
-    day_07,
-    day_08,
-    day_09,
-    day_10,
-    day_11,
-    day_12
+    (1, "Dusty Shed", solution_01),
+    (2, "Fulminating Farmland", solution_02),
+    (3, "Foggy Forest", solution_03),
+    (4, "Perilous Pier", solution_04),
+    (5, "Rhythmic Factory", solution_05),
+    (6, "Obscured Airfield", solution_06),
+    (7, "Lava Flows", solution_07),
+    (8, "Word Pass", solution_08),
+    (9, "Peaceful Parlor", solution_09),
+    (10, "Icy Expanse", solution_10),
+    (11, "Sprawling Warehouse", solution_11),
+    (12, "Unfathomable Workshop", solution_12),
 )
 
+
 if __name__ == "__main__":
-    for day, func in enumerate(DAYS, start=1):
-        print(f"Day {day}:")
+    outer_start = perf_counter()
+    print("ADVENT OF CODE 2026 ...")
+    for day, part, solution in DAYS:
+        print(f"--- Day {day}: {part} ---")
         start = perf_counter()
-        func(Path(f"input/day_{day:02}.txt"))
+        solution(Path(f"input/day_{day:02}.txt"))
         end = perf_counter()
-        milliseconds = int((end - start) * 1_000)
-        print(f" Timing: {milliseconds} ms")
+        ms = int((end - start) * 1_000)
+        print(f"    Timing: {ms} ms")
+    outer_end = perf_counter()
+    ms = int((outer_end - outer_start) * 1_000)
+    print(f"... Timing total: {ms} ms");

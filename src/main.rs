@@ -6,19 +6,37 @@ use std::iter::{chain, successors, zip};
 use std::thread::spawn;
 use std::time::Instant;
 
+const DAYS: [(usize, &str, for<'a> fn(&'a str)); 12] = [
+    (1, "Dusty Shed", solution_01),
+    (2, "Fulminating Farmland", solution_02),
+    (3, "Foggy Forest", solution_03),
+    (4, "Perilous Pier", solution_04),
+    (5, "Rhythmic Factory", solution_05),
+    (6, "Obscured Airfield", solution_06),
+    (7, "Lava Flows", solution_07),
+    (8, "Word Pass", solution_08),
+    (9, "Peaceful Parlor", solution_09),
+    (10, "Icy Expanse", solution_10),
+    (11, "Sprawling Warehouse", solution_11),
+    (12, "Unfathomable Workshop", solution_12),
+];
+
+macro_rules! solution {
+    ($part:literal, $solution:expr) => {
+        println!("    Part {}: {} ★", $part, $solution);
+    };
+}
+
 fn main() {
+    let start = Instant::now();
+    println!("ADVENT OF CODE 2026 ...");
+
     // Preparation: set up buffers
     let mut file_path = String::with_capacity(16);
     let mut input = String::with_capacity(2_usize.pow(16));
 
     // Go over the days
-    for (func, day) in [
-        day_01, day_02, day_03, day_04, day_05, day_06, day_07, day_08, day_09, day_10, day_11,
-        day_12,
-    ]
-    .into_iter()
-    .zip(1..)
-    {
+    for (day, part, solution) in DAYS.into_iter() {
         file_path.clear();
         let _ = write!(file_path, "input/day_{:<02}.txt", day);
         let Ok(mut file) = File::open(&file_path) else {
@@ -30,15 +48,17 @@ fn main() {
             println!("Day {day}: couldn't read file");
             continue;
         }
-        println!("Day {day}:");
+        println!("--- Day {day}: {part} ---");
         let start = Instant::now();
-        func(&input);
-        let milliseconds = start.elapsed().as_millis();
-        println!(" Timing: {milliseconds} ms");
+        solution(&input);
+        let ms = start.elapsed().as_millis();
+        println!("    Timing: {ms} ms");
     }
+    let ms = start.elapsed().as_millis();
+    println!("... Timing total: {ms} ms");
 }
 
-fn day_12(input: &str) {
+fn solution_12(input: &str) {
     // Preparation
     const DIM: usize = 19;
     type T = usize;
@@ -214,12 +234,13 @@ fn day_12(input: &str) {
     .unwrap();
 
     let solution_1 = layer[&'T'][&((1, 0), (1, 2))] - 1;
-    println!(" 1.) {solution_1}");
+    //solution!(1, solution_1);
+    solution!(1, solution_1);
     assert_eq!(solution_1, 951767742853854);
-    println!(" 2.) No part 2, just pure joy :)");
+    solution!(2, "No part 2, just a star");
 }
 
-fn day_11(input: &str) {
+fn solution_11(input: &str) {
     // Part 1
     let mut buf: Vec<&str> = Vec::with_capacity(7);
     let solution_1 = input.lines().fold(2026, |acc, line| {
@@ -238,7 +259,7 @@ fn day_11(input: &str) {
             _ => unreachable!(),
         }
     });
-    println!(" 1.) {solution_1}");
+    solution!(1, solution_1);
     assert_eq!(solution_1, 5227723);
 
     // Part 2: interval mapping
@@ -360,11 +381,11 @@ fn day_11(input: &str) {
         .filter(|((a, b), _)| a < &2026 && &2026 < b)
         .map(|(_, n)| n)
         .sum::<usize>();
-    println!(" 2.) {solution_2}");
+    solution!(2, solution_2);
     assert_eq!(solution_2, 165854596323440);
 }
 
-fn day_10(input: &str) {
+fn solution_10(input: &str) {
     // For later: in part 2 use a u128 instead of [Node; 12]. I've done that
     // already, but it produced a solution for the 2. region that was 1 off (28
     // instead of 27). All other solutions were spot on. 😵‍💫
@@ -560,7 +581,7 @@ fn day_10(input: &str) {
         .iter()
         .map(|ds| ds.iter().map(|d| d[&((0, 0), 0)]).sum::<T>())
         .product::<T>();
-    println!(" 1.) {solution_1}");
+    solution!(1, solution_1);
     assert_eq!(solution_1, 63951003648);
 
     // Part 2: now with multinodes
@@ -577,11 +598,11 @@ fn day_10(input: &str) {
         .into_iter()
         .map(|handle| handle.join().unwrap())
         .product::<T>();
-    println!(" 2.) {solution_2}");
+    solution!(2, solution_2);
     assert_eq!(solution_2, 1214024760)
 }
 
-fn day_09(input: &str) {
+fn solution_09(input: &str) {
     // Preparation
     type T = usize;
     type Trace = u8;
@@ -805,7 +826,7 @@ fn day_09(input: &str) {
     // Part 1: first mandatory filling of missing traces
     fill(&mut traces, &mut missing, &mut connects);
     let solution_1 = timing(&traces);
-    println!(" 1.) {solution_1}");
+    solution!(1, solution_1);
     assert_eq!(solution_1, 8091056495);
 
     // Part 2 strategy: try to fit in traces at the ends of the already
@@ -846,11 +867,11 @@ fn day_09(input: &str) {
     }
 
     let solution_2 = timing(&traces);
-    println!(" 2.) {solution_2}");
+    solution!(2, solution_2);
     assert_eq!(solution_2, 8792628563);
 }
 
-fn day_08(input: &str) {
+fn solution_08(input: &str) {
     // Preparation
     let mut lines = input.lines();
     let (_, seed) = lines.next().unwrap().split_once(": ").unwrap();
@@ -875,7 +896,7 @@ fn day_08(input: &str) {
     let solution_1: String = chars[pwd_start - 1..pwd_start - 1 + length]
         .iter()
         .collect();
-    println!(" 1.) {solution_1}");
+    solution!(1, solution_1);
     assert_eq!(&solution_1, "qvbdtwnjwqjdtwqv");
 
     // Part 2: work back from endpoint
@@ -895,11 +916,11 @@ fn day_08(input: &str) {
             chars[i]
         })
         .collect();
-    println!(" 2.) {solution_2}");
+    solution!(2, solution_2);
     assert_eq!(&solution_2, "vbwtwnjvbdtqwnjv");
 }
 
-fn day_07(input: &str) {
+fn solution_07(input: &str) {
     // Helper function
     fn to_float_tuple(string: &str) -> [f64; 2] {
         string
@@ -1068,14 +1089,14 @@ fn day_07(input: &str) {
     // Fetch the solutions for "SHOVEL" and "X"
     let (i_shovel, i_x) = (positions["SHOVEL"], positions["X"]);
     let solution_1 = format!("{:.0},{:.0}", solved[&i_shovel], solved[&(i_shovel + 1)]);
-    println!(" 1.) {solution_1}");
+    solution!(1, solution_1);
     assert_eq!(&solution_1, "19811,18879");
     let solution_2 = format!("{:.0},{:.0}", solved[&i_x], solved[&(i_x + 1)]);
-    println!(" 2.) {solution_2}");
+    solution!(2, solution_2);
     assert_eq!(&solution_2, "16335,17193");
 }
 
-fn day_06(input: &str) {
+fn solution_06(input: &str) {
     // Preparation
     fn to_coordinate(level: isize, step: isize, i: isize) -> (isize, isize) {
         if i < step {
@@ -1205,9 +1226,9 @@ fn day_06(input: &str) {
         }
 
         if remaining.len() == 1 {
-            let center = remaining.drain().next().unwrap();
-            println!(" 1.) {center}");
-            assert_eq!(center, 1282);
+            let solution_1 = remaining.drain().next().unwrap();
+            solution!(1, solution_1);
+            assert_eq!(solution_1, 1282);
             break;
         }
         level += 1;
@@ -1246,11 +1267,11 @@ fn day_06(input: &str) {
         break;
     }
 
-    println!(" 2.) {solution_2}");
+    solution!(2, solution_2);
     assert_eq!(solution_2, "42,37");
 }
 
-fn day_05(input: &str) {
+fn solution_05(input: &str) {
     // Preparation
     fn to_func(button: &str) -> Box<dyn Fn(usize) -> usize> {
         let button = &button[1..button.len() - 1];
@@ -1298,8 +1319,9 @@ fn day_05(input: &str) {
                     );
                     // Pit stop for part 1
                     if m == 2 {
-                        println!(" 1.) {}", *sum);
-                        assert_eq!(*sum, 25836);
+                        let solution_1 = *sum;
+                        solution!(1, solution_1);
+                        assert_eq!(solution_1, 25836);
                     }
                     last_numbers.append(&mut buf);
                     *sum
@@ -1308,11 +1330,12 @@ fn day_05(input: &str) {
         )
         .last()
         .unwrap();
-    println!(" 2.) {sum}");
+    let solution_2 = sum;
+    solution!(2, solution_2);
     assert_eq!(sum, 38417765);
 }
 
-fn day_04(input: &str) {
+fn solution_04(input: &str) {
     // Preparation
     let capacity = input.lines().map(|line| line.len()).sum();
     let mut pattern: Vec<u8> = Vec::with_capacity(capacity);
@@ -1347,24 +1370,24 @@ fn day_04(input: &str) {
     };
 
     // Part 1
-    let mut num_instr: usize = input.lines().map(&mut find).sum();
-    println!(" 1.) {num_instr}");
-    assert_eq!(num_instr, 8144);
+    let solution_1: usize = input.lines().map(&mut find).sum();
+    solution!(1, solution_1);
+    assert_eq!(solution_1, 8144);
 
     // Part 2
     let input = input.lines().collect::<Vec<&str>>().join("");
-    num_instr = find(&input);
-    println!(" 2.) {num_instr}");
-    assert_eq!(num_instr, 1932);
+    let solution_2 = find(&input);
+    solution!(2, solution_2);
+    assert_eq!(solution_2, 1932);
 }
 
-fn day_03(input: &str) {
+fn solution_03(input: &str) {
     // Preparation
     let map: Vec<_> = input.lines().map(|line| line.as_bytes()).collect();
     let (rows, cols) = (map.len(), map[0].len());
 
     // Part 1
-    let mut num_squares = input
+    let solution_1 = input
         .lines()
         .enumerate()
         .flat_map(|(r0, line)| {
@@ -1381,11 +1404,11 @@ fn day_03(input: &str) {
                 && map[r0 + drc][c0 + drc] == b'#'
         })
         .count();
-    println!(" 1.) {num_squares}");
-    assert_eq!(num_squares, 306);
+    solution!(1, solution_1);
+    assert_eq!(solution_1, 306);
 
     // Part 2
-    num_squares = input
+    let solution_2 = input
         .lines()
         .enumerate()
         .flat_map(|(r0, line)| {
@@ -1404,31 +1427,31 @@ fn day_03(input: &str) {
                 && map[r0 + dc][c0 - dr] == b'#'
         })
         .count();
-    println!(" 2.) {num_squares}");
-    assert_eq!(num_squares, 1254);
+    solution!(2, solution_2);
+    assert_eq!(solution_2, 1254);
 }
 
-fn day_02(input: &str) {
+fn solution_02(input: &str) {
     // Preparation
     const COLORS: &str = "roygbv";
 
     // Part 1
     let mut colors = COLORS.bytes().cycle();
     let _ = colors.next();
-    let steps: usize = input
+    let solution_1: usize = input
         .bytes()
         .map(|b0| colors.by_ref().take_while(|b1| b1 != &b0).count())
         .sum::<usize>()
         + input.len();
-    println!(" 1.) {steps}");
-    assert_eq!(steps, 3937);
+    solution!(1, solution_1);
+    assert_eq!(solution_1, 3937);
 
     // Part 2
     let counts = input.bytes().fold(HashMap::new(), |mut counts, c| {
         *counts.entry(c).or_insert(0) += 1;
         counts
     });
-    let steps = COLORS
+    let solution_2 = COLORS
         .bytes()
         .rev()
         .fold((6, 0), |(dist, steps), b| match counts.get(&b) {
@@ -1436,11 +1459,11 @@ fn day_02(input: &str) {
             None => (dist - 1, steps),
         })
         .1;
-    println!(" 2.) {steps}");
-    assert_eq!(steps, 6397);
+    solution!(2, solution_2);
+    assert_eq!(solution_2, 6397);
 }
 
-fn day_01(input: &str) {
+fn solution_01(input: &str) {
     // Preparation
     let mut counts: Vec<_> = input
         .lines()
@@ -1454,18 +1477,18 @@ fn day_01(input: &str) {
     counts.sort_unstable();
 
     // Part 1
-    let mut solution: u32 = counts[counts.len() - 3..]
+    let solution_1: u32 = counts[counts.len() - 3..]
         .iter()
         .map(|(_, n_str)| n_str.parse::<u32>().unwrap())
         .product();
-    println!(" 1.) {solution}");
-    assert_eq!(solution, 82169685);
+    solution!(1, solution_1);
+    assert_eq!(solution_1, 82169685);
 
     // Part 2
-    solution = counts[..3]
+    let solution_2: u32 = counts[..3]
         .iter()
         .map(|(_, n_str)| n_str.parse::<u32>().unwrap())
         .product();
-    println!(" 2.) {solution}");
-    assert_eq!(solution, 201179790);
+    solution!(2, solution_2);
+    assert_eq!(solution_2, 201179790);
 }
