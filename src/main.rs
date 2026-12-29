@@ -570,251 +570,245 @@ fn day_10(input: &str) {
 
 fn day_09(input: &str) {
     // Preparation
-    type T = isize;
-    type Direction = (T, T);
-    const UP: Direction = (-1, 0);
-    const DOWN: Direction = (1, 0);
-    const LEFT: Direction = (0, -1);
-    const RIGHT: Direction = (0, 1);
-    type Piece = (Direction, Direction);
-    type Node = (T, T);
-    type Nodes = HashSet<Node>;
-    type Graph = HashMap<Node, Nodes>;
-    type Proposals = Vec<(Node, Node)>;
-    type Paths = HashMap<Node, Node>;
+    type T = usize;
+    type Trace = u8;
+    type Position = (T, T);
+    type Positions = HashSet<Position>;
+    type Connections = HashMap<Position, Position>;
+    type Proposals = Vec<Trace>;
+    type Traces = HashMap<Position, Trace>;
+
+    enum Direction {
+        Up,
+        Down,
+        Left,
+        Right,
+    }
 
     // Helper functions
 
-    #[inline(always)]
-    fn shift(node: Node, direction: Direction) -> Node {
-        (node.0 + direction.0, node.1 + direction.1)
-    }
-
-    fn score(piece: Piece) -> isize {
-        match piece {
-            (UP, DOWN) => 2,
-            (DOWN, UP) => 2,
-            (LEFT, RIGHT) => 3,
-            (RIGHT, LEFT) => 3,
-            (DOWN, RIGHT) => 5,
-            (RIGHT, DOWN) => 5,
-            (DOWN, LEFT) => 7,
-            (LEFT, DOWN) => 7,
-            (UP, RIGHT) => 11,
-            (RIGHT, UP) => 11,
-            (UP, LEFT) => 13,
-            (LEFT, UP) => 13,
-            _ => unreachable!(),
+    fn shift(position: &Position, direction: Direction) -> Position {
+        use Direction::*;
+        match direction {
+            Up => (position.0 - 1, position.1),
+            Down => (position.0 + 1, position.1),
+            Left => (position.0, position.1 - 1),
+            Right => (position.0, position.1 + 1),
         }
     }
 
-    #[inline(always)]
-    fn to_direction(node_0: &Node, node_1: Node) -> Direction {
-        (node_1.0 - node_0.0, node_1.1 - node_0.1)
+    fn dist(position_0: &Position, position_1: &Position) -> usize {
+        position_0.0.abs_diff(position_1.0) + position_0.1.abs_diff(position_1.1)
     }
 
-    fn timing(graph: &Graph) -> isize {
-        graph
+    fn timing(traces: &Traces) -> usize {
+        traces
             .iter()
-            .filter(|(_, nodes)| nodes.len() == 2)
-            .map(|(node, nodes)| {
-                let mut nodes = nodes.iter();
-                let node_0 = *nodes.next().unwrap();
-                let node_1 = *nodes.next().unwrap();
-                let m = 1 + node.0 + node.1 * 1_000;
-                score((to_direction(node, node_0), to_direction(node, node_1))) * m
+            .filter(|(_, trace)| trace != &&b'.')
+            .map(|(position, trace)| {
+                let score = match trace {
+                    b'|' => 2,
+                    b'-' => 3,
+                    b'F' => 5,
+                    b'7' => 7,
+                    b'L' => 11,
+                    b'J' => 13,
+                    _ => unreachable!(),
+                };
+                score * (1 + (position.0 - 1) + (position.1 - 1) * 1_000)
             })
             .sum()
     }
 
-    fn propose(graph: &Graph, node: Node, proposals: &mut Proposals) {
+    fn to_positions(position: &Position, trace: Trace) -> (Position, Position) {
+        let (r, c) = (position.0 * 2, position.1 * 2);
+        match trace {
+            b'|' => ((r - 1, c), (r + 1, c)),
+            b'J' => ((r - 1, c), (r, c - 1)),
+            b'L' => ((r - 1, c), (r, c + 1)),
+            b'7' => ((r + 1, c), (r, c - 1)),
+            b'F' => ((r + 1, c), (r, c + 1)),
+            b'-' => ((r, c - 1), (r, c + 1)),
+            _ => unreachable!(),
+        }
+    }
+
+    fn propose(traces: &Traces, position: &Position, proposals: &mut Proposals) {
+        use Direction::*;
         proposals.clear();
 
-        if let Some(nodes) = graph.get(&node)
-            && nodes.len() == 2
-        {
-            return;
-        }
-
         let mut take = [true; 6];
-        let mut nodes = graph.get(&shift(node, UP));
-        if nodes.is_none() || nodes.is_some_and(|nodes| nodes.len() > 1) {
-            if nodes.is_none() || nodes.is_some_and(|nodes| !nodes.contains(&node)) {
-                take[0] = false;
-                take[1] = false;
-                take[2] = false;
-            } else {
-                take[3] = false;
-                take[4] = false;
-                take[5] = false;
-            }
+        let mut trace = traces.get(&shift(position, Up)).unwrap_or(&b'#');
+        if b"JL-#".contains(trace) {
+            // Block upwards => exclude IJL
+            take[0] = false;
+            take[1] = false;
+            take[2] = false;
+        } else if trace != &b'.' {
+            // => exclude 7F-
+            take[3] = false;
+            take[4] = false;
+            take[5] = false;
         }
-        nodes = graph.get(&shift(node, DOWN));
-        if nodes.is_none() || nodes.is_some_and(|nodes| nodes.len() > 1) {
-            if nodes.is_none() || nodes.is_some_and(|nodes| !nodes.contains(&node)) {
-                take[0] = false;
-                take[3] = false;
-                take[4] = false;
-            } else {
-                take[1] = false;
-                take[2] = false;
-                take[5] = false;
-            }
+        trace = traces.get(&shift(position, Down)).unwrap_or(&b'#');
+        if b"7F-#".contains(trace) {
+            // Block downwards => exclude |7F
+            take[0] = false;
+            take[3] = false;
+            take[4] = false;
+        } else if trace != &b'.' {
+            // => exclude JL-
+            take[1] = false;
+            take[2] = false;
+            take[5] = false;
         }
-        nodes = graph.get(&shift(node, LEFT));
-        if nodes.is_none() || nodes.is_some_and(|nodes| nodes.len() > 1) {
-            if nodes.is_none() || nodes.is_some_and(|nodes| !nodes.contains(&node)) {
-                take[1] = false;
-                take[3] = false;
-                take[5] = false;
-            } else {
-                take[0] = false;
-                take[2] = false;
-                take[4] = false;
-            }
+        trace = traces.get(&shift(position, Left)).unwrap_or(&b'#');
+        if b"|J7#".contains(trace) {
+            // Block to the left => exclude J7-
+            take[1] = false;
+            take[3] = false;
+            take[5] = false;
+        } else if trace != &b'.' {
+            // => exclude |FL
+            take[0] = false;
+            take[2] = false;
+            take[4] = false;
         }
-        nodes = graph.get(&shift(node, RIGHT));
-        if nodes.is_none() || nodes.is_some_and(|nodes| nodes.len() > 1) {
-            if nodes.is_none() || nodes.is_some_and(|nodes| !nodes.contains(&node)) {
-                take[2] = false;
-                take[4] = false;
-                take[5] = false;
-            } else {
-                take[0] = false;
-                take[1] = false;
-                take[3] = false;
-            }
+        trace = traces.get(&shift(position, Right)).unwrap_or(&b'#');
+        if b"|LF#".contains(trace) {
+            // Block to the right => exclude LF-
+            take[2] = false;
+            take[4] = false;
+            take[5] = false;
+        } else if trace != &b'.' {
+            // exclude |J7
+            take[0] = false;
+            take[1] = false;
+            take[3] = false;
         }
 
         let takes = take
             .into_iter()
             .enumerate()
             .filter(|(_, take)| *take)
-            .map(|(i, _)| {
-                let (d0, d1) = match i {
-                    0 => (UP, DOWN),
-                    1 => (UP, LEFT),
-                    2 => (UP, RIGHT),
-                    3 => (DOWN, LEFT),
-                    4 => (DOWN, RIGHT),
-                    5 => (LEFT, RIGHT),
-                    _ => unreachable!(),
-                };
-                (shift(node, d0), shift(node, d1))
+            .map(|(i, _)| match i {
+                0 => b'|',
+                1 => b'J',
+                2 => b'L',
+                3 => b'7',
+                4 => b'F',
+                5 => b'-',
+                _ => unreachable!(),
             });
         proposals.extend(takes);
     }
 
-    fn fill(graph: &mut Graph, holes: &mut Nodes) {
-        let mut proposals = Proposals::with_capacity(4);
-        let mut removed = Nodes::new();
-        loop {
-            for &node in holes.iter() {
-                propose(graph, node, &mut proposals);
-                if proposals.len() != 1 {
-                    continue;
-                }
-                let (node_0, node_1) = proposals[0];
-                graph.entry(node).and_modify(|nodes| {
-                    nodes.extend([node_0, node_1]);
-                });
-                removed.insert(node);
-                for new_node in [node_0, node_1].into_iter() {
-                    let nodes = graph.entry(new_node).or_default();
-                    nodes.insert(node);
-                    if nodes.len() > 1 {
-                        removed.insert(new_node);
-                    }
-                }
-            }
-            if removed.is_empty() {
-                return;
-            }
-            holes.retain(|node| !removed.contains(node));
-            removed.clear();
+    fn connect(connects: &mut Connections, position_1: Position, position_2: Position) {
+        if connects.contains_key(&position_1) && connects.contains_key(&position_2) {
+            // p0 <=> p1 <=> p2 <=> p3
+            let position_0 = connects.remove(&position_1).unwrap();
+            let position_3 = connects.remove(&position_2).unwrap();
+            connects.insert(position_0, position_3);
+            connects.insert(position_3, position_0);
+        } else if connects.contains_key(&position_1) {
+            // p0 <=> p1 <=> p2
+            let position_0 = connects.remove(&position_1).unwrap();
+            connects.insert(position_0, position_2);
+            connects.insert(position_2, position_0);
+        } else if connects.contains_key(&position_2) {
+            // p1 <=> p2 <=> p3
+            let position_3 = connects.remove(&position_2).unwrap();
+            connects.insert(position_1, position_3);
+            connects.insert(position_3, position_1);
+        } else {
+            connects.insert(position_1, position_2);
+            connects.insert(position_2, position_1);
         }
     }
 
-    fn build_paths(graph: &Graph, holes: &Nodes, paths: &mut Paths) {
-        paths.clear();
-        holes
-            .iter()
-            .filter(|node| graph[node].len() == 1)
-            .for_each(|start| {
-                let (mut last, mut end) = (None, start);
-                'outer: while graph.contains_key(end) {
-                    for node in &graph[end] {
-                        if last.is_none_or(|last| last != node) {
-                            (last, end) = (Some(end), node);
-                            continue 'outer;
-                        }
-                    }
-                    break;
+    fn fill(traces: &mut Traces, missing: &mut Positions, connects: &mut Connections) {
+        let mut proposals = Proposals::new();
+        let mut removed = Positions::new();
+        loop {
+            removed.clear();
+            for position in missing.iter() {
+                propose(traces, position, &mut proposals);
+                if proposals.len() == 1 {
+                    let trace = proposals[0];
+                    traces.insert(*position, trace);
+                    let (position_1, position_2) = to_positions(position, trace);
+                    connect(connects, position_1, position_2);
+                    removed.insert(*position);
                 }
-                paths.insert(*start, *end);
-                paths.insert(*end, *start);
-            });
+            }
+            if removed.is_empty() {
+                break;
+            }
+            missing.retain(|position| !removed.contains(position));
+        }
     }
 
-    let mut graph: Graph = input
+    fn connected(position_1: &Position, position_2: &Position) -> bool {
+        dist(position_1, position_2) == 2
+            && (position_1.0 != position_2.0 || position_1.1 % 2 == 1)
+            && (position_1.1 != position_2.1 || position_1.0 % 2 == 1)
+    }
+
+    fn filter(connects: &Connections, position: &Position, trace: Trace) -> bool {
+        let (position_1, position_2) = to_positions(position, trace);
+        connects
+            .get(&position_1)
+            .is_none_or(|position| !connected(position, &position_2))
+            && connects
+                .get(&position_2)
+                .is_none_or(|position| !connected(position, &position_1))
+    }
+
+    // Reading input
+    let (mut traces, mut missing, mut connects) = input
         .lines()
         .enumerate()
-        .flat_map(|(r, row)| {
-            row.bytes()
+        .flat_map(|(r, line)| {
+            line.bytes()
                 .enumerate()
                 .filter(|(_, b)| b != &b'#')
-                .map(move |(c, b)| ((r as isize, c as isize), b))
+                .map(move |(c, b)| ((r + 1, c + 1), b))
         })
-        .fold(Graph::new(), |mut graph, (node, b)| {
-            let (node_0, node_1) = match b {
-                b'.' => {
-                    graph.entry(node).or_insert_with(Nodes::new);
-                    return graph;
+        .fold(
+            (Traces::new(), Positions::new(), Connections::new()),
+            |(mut traces, mut missing, mut connects), (position, b)| {
+                traces.insert(position, b);
+                if b == b'.' {
+                    missing.insert(position);
+                } else {
+                    let (position_1, position_2) = to_positions(&position, b);
+                    connect(&mut connects, position_1, position_2);
                 }
-                b'|' => (shift(node, UP), shift(node, DOWN)),
-                b'J' => (shift(node, UP), shift(node, LEFT)),
-                b'L' => (shift(node, UP), shift(node, RIGHT)),
-                b'7' => (shift(node, DOWN), shift(node, LEFT)),
-                b'F' => (shift(node, DOWN), shift(node, RIGHT)),
-                b'-' => (shift(node, LEFT), shift(node, RIGHT)),
-                _ => unreachable!(),
-            };
-            graph
-                .entry(node)
-                .or_insert(Nodes::new())
-                .extend([node_0, node_1]);
-            graph.entry(node_0).or_insert(Nodes::new()).insert(node);
-            graph.entry(node_1).or_insert(Nodes::new()).insert(node);
-            graph
-        });
+                (traces, missing, connects)
+            },
+        );
 
-    let mut holes: Nodes = graph
-        .iter()
-        .filter(|(_, nodes)| nodes.len() <= 1)
-        .map(|(node, _)| node)
-        .copied() // Todo: needed?
-        .collect();
-    // Part 1: first mandatory hole filling
-    fill(&mut graph, &mut holes);
-    let solution_1 = timing(&graph);
+    // First mandatory filling of missing traces
+    fill(&mut traces, &mut missing, &mut connects);
+    let solution_1 = timing(&traces);
     println!(" 1.) {solution_1}");
     assert_eq!(solution_1, 8091056495);
 
-    /* Part 2 strategy: try to fit in pieces at the ends of the already
-    existing paths in the graph **without closing them** (that's an extra
-    condition). Then fill in madatory pieces. Repeat until all holes are
-    filled. */
-    let mut paths = Paths::new();
-    let mut proposals = Proposals::with_capacity(2);
-    build_paths(&graph, &holes, &mut paths);
-    while paths.len() > 2 {
-        'outer: for &node in paths.keys() {
-            propose(&graph, node, &mut proposals);
+    // Part 2 strategy: try to fit in pieces at the ends of the already
+    // existing paths in the graph **without closing them** (that's an extra
+    // condition). Then fill in madatory pieces. Repeat until all holes are
+    // filled.
+    let mut proposals = Proposals::new();
+    let mut removed = Positions::new();
+    loop {
+        removed.clear();
+        'outer: for position in missing.iter() {
+            propose(&traces, position, &mut proposals);
             let (mut take, mut i_take) = (false, 0);
             for i in proposals
                 .iter()
                 .enumerate()
-                .filter(|(_, proposal)| proposal.0 != paths[&node] && proposal.1 != paths[&node])
+                .filter(|(_, trace)| filter(&connects, position, **trace))
                 .map(|(i, _)| i)
             {
                 if take {
@@ -823,24 +817,21 @@ fn day_09(input: &str) {
                 (take, i_take) = (true, i);
             }
             if take {
-                let (node_0, node_1) = proposals[i_take];
-                graph.entry(node).and_modify(|nodes| {
-                    nodes.extend([node_0, node_1]);
-                });
-                holes.remove(&node);
-                for new_node in [node_0, node_1].into_iter() {
-                    let nodes = graph.entry(new_node).or_default();
-                    nodes.insert(node);
-                    if nodes.len() > 1 {
-                        holes.remove(&new_node);
-                    }
-                }
+                let trace = proposals[i_take];
+                traces.insert(*position, trace);
+                let (position_1, position_2) = to_positions(position, trace);
+                connect(&mut connects, position_1, position_2);
+                removed.insert(*position);
             }
         }
-        fill(&mut graph, &mut holes);
-        build_paths(&graph, &holes, &mut paths);
+        if removed.is_empty() {
+            break;
+        }
+        missing.retain(|position| !removed.contains(position));
+        fill(&mut traces, &mut missing, &mut connects);
     }
-    let solution_2 = timing(&graph);
+
+    let solution_2 = timing(&traces);
     println!(" 2.) {solution_2}");
     assert_eq!(solution_2, 8792628563);
 }

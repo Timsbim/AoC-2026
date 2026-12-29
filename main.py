@@ -367,10 +367,6 @@ def day_09(file_path):
 
     # Helper functions
 
-    def print_board(traces):
-        for r in range(ROWS):
-            print("".join(traces.get((r, c), "#") for c in range(COLS)))
-
     def move(p0, p1):
         return p0[0] + p1[0], p0[1] + p1[1]
 
@@ -463,7 +459,6 @@ def day_09(file_path):
     # Reading input
     with open(file_path, "r") as file:
         MAINBOARD = file.read().splitlines()
-    ROWS, COLS = len(MAINBOARD), len(MAINBOARD[0])
     traces, missing, connects = {}, set(), {}
     for r, row in enumerate(MAINBOARD):
         for c, ch in enumerate(row):
