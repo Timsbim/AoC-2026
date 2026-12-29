@@ -34,7 +34,7 @@ fn main() {
         let start = Instant::now();
         func(&input);
         let milliseconds = start.elapsed().as_millis();
-        println!(" => Timing: {milliseconds} milliseconds");
+        println!(" Timing: {milliseconds} ms");
     }
 }
 

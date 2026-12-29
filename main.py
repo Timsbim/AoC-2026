@@ -970,4 +970,4 @@ if __name__ == "__main__":
         func(Path(f"input/day_{day:02}.txt"))
         end = perf_counter()
         milliseconds = int((end - start) * 1_000)
-        print(f" => Timing: {milliseconds} milliseconds")
+        print(f" Timing: {milliseconds} ms")
