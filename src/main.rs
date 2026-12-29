@@ -355,9 +355,9 @@ fn day_11(input: &str) {
 }
 
 fn day_10(input: &str) {
-    /* For later: in part 2 use a u128 instead of [Node; 12]. I've done that
-    already, but it produced a solution for the 2. region that was 1 off (28
-    instead of 27). All other solutions were spot on. 😵‍💫 */
+    // For later: in part 2 use a u128 instead of [Node; 12]. I've done that
+    // already, but it produced a solution for the 2. region that was 1 off (28
+    // instead of 27). All other solutions were spot on. 😵‍💫
 
     // Preparation
 
@@ -373,8 +373,127 @@ fn day_10(input: &str) {
     type MultiNodes = HashSet<MultiNode>;
     type MultiDistances = HashMap<MultiNode, T>;
 
-    // Read input: build the regions: shelter point and graphs for the parts
+    // Helper functions
 
+    fn distances(graph: &Graph, start: Node) -> Distances {
+        // Essentially Djikstra
+        let mut dists = Distances::from_iter((0..5).map(move |n| ((start, n), 0)));
+        let mut heap = BinaryHeap::from([(INF, start)]);
+        let mut on_heap = Nodes::from([start]);
+
+        while let Some((_, current)) = heap.pop() {
+            on_heap.remove(&current);
+            let dist = dists.get(&(current, 0)).map(|&d| d + 1).unwrap_or(INF);
+            graph[&current].iter().for_each(|&neighbor| {
+                if dist < *dists.get(&(neighbor, 0)).unwrap_or(&INF) {
+                    let dir = match (neighbor.0 + 1 - current.0, neighbor.1 + 1 - current.1) {
+                        (0, 1) => 1,
+                        (2, 1) => 2,
+                        (1, 0) => 3,
+                        (1, 2) => 4,
+                        _ => unreachable!(),
+                    };
+                    for n in 0..5 {
+                        let dist = if n == 0 {
+                            dist
+                        } else if n == dir {
+                            dists[&(current, n)] + 1
+                        } else {
+                            dists[&(current, n)]
+                        };
+                        dists.insert((neighbor, n), dist);
+                    }
+
+                    if !on_heap.contains(&neighbor) {
+                        heap.push((INF - dist, neighbor));
+                        on_heap.insert(neighbor);
+                    }
+                }
+            });
+        }
+
+        dists
+    }
+
+    fn set_neighbors(graphs: &[Graph], mnode: MultiNode, neighbors: &mut Vec<MultiNode>) {
+        // Get all neighbors in the multi-graph
+        let (mut up, mut down, mut left, mut right) = (mnode, mnode, mnode, mnode);
+        for (i, graph) in graphs.iter().enumerate() {
+            let node = mnode[i];
+            let (r, c) = node;
+            let nodes = &graph[&node];
+            // Step up if possible
+            if r > 0 && nodes.contains(&(r - 1, c)) {
+                up[i].0 -= 1;
+            }
+            // Step down if possible
+            if nodes.contains(&(r + 1, c)) {
+                down[i].0 += 1;
+            }
+            // Step left if possible
+            if c > 0 && nodes.contains(&(r, c - 1)) {
+                left[i].1 -= 1;
+            }
+            // Step right if possible
+            if nodes.contains(&(r, c + 1)) {
+                right[i].1 += 1;
+            }
+        }
+        let ns = [up, down, left, right]
+            .into_iter()
+            .filter(|mn| mn != &mnode);
+        neighbors.extend(ns);
+    }
+
+    fn guess(distss: &[Distances], mnode: MultiNode) -> T {
+        // Guess the distance from the multi-node to the multi-shelter: maximum
+        // over indiviual distances. Used for the heuristic in the A* algorithm.
+        (1..5)
+            .map(|dir| {
+                zip(distss.iter(), mnode.iter().copied())
+                    .map(move |(dists, node)| dists[&(node, dir)])
+                    .max()
+                    .unwrap()
+            })
+            .sum()
+    }
+
+    fn multi_distances(
+        graphs: &[Graph],
+        distss: &[Distances],
+        start: MultiNode,
+        end: MultiNode,
+    ) -> T {
+        // Essentially A* with maximum of individual distances from shelter as
+        // heuristic
+        let mut dists = MultiDistances::from([(start, 0)]);
+        let mut heap = BinaryHeap::from([(0, start)]);
+        let mut on_heap = MultiNodes::from([start]);
+        let mut neighbors: Vec<MultiNode> = Vec::with_capacity(4);
+
+        while let Some((_, current)) = heap.pop() {
+            on_heap.remove(&current);
+            if current == end {
+                return dists[&end];
+            }
+            let dist = dists.get(&current).map(|&d| d + 1).unwrap_or(INF);
+            set_neighbors(graphs, current, &mut neighbors);
+            neighbors.drain(..).for_each(|neighbor| {
+                if dist < *dists.get(&neighbor).unwrap_or(&INF) {
+                    dists.insert(neighbor, dist);
+                    if !on_heap.contains(&neighbor) {
+                        let priority = INF - dist - guess(distss, neighbor);
+                        heap.push((priority, neighbor));
+                        on_heap.insert(neighbor);
+                    }
+                }
+            });
+        }
+
+        INF
+    }
+
+    // Read input: build the regions: shelter point and graphs for the parts
     let regions: Vec<_> = input
         .split("\n\n")
         .map(|block| {
@@ -414,49 +533,8 @@ fn day_10(input: &str) {
         })
         .collect();
 
-    // Collect all the individual distances from the shelters
-
-    fn distances(graph: &Graph, start: Node) -> Distances {
-        /* Essentially Djikstra */
-        let mut dists = Distances::from_iter((0..5).map(move |n| ((start, n), 0)));
-        let mut heap = BinaryHeap::from([(INF, start)]);
-        let mut on_heap = Nodes::from([start]);
-
-        while let Some((_, current)) = heap.pop() {
-            on_heap.remove(&current);
-            let dist = dists.get(&(current, 0)).map(|&d| d + 1).unwrap_or(INF);
-            graph[&current].iter().for_each(|&neighbor| {
-                if dist < *dists.get(&(neighbor, 0)).unwrap_or(&INF) {
-                    let dir = match (neighbor.0 + 1 - current.0, neighbor.1 + 1 - current.1) {
-                        (0, 1) => 1,
-                        (2, 1) => 2,
-                        (1, 0) => 3,
-                        (1, 2) => 4,
-                        _ => unreachable!(),
-                    };
-                    for n in 0..5 {
-                        let dist = if n == 0 {
-                            dist
-                        } else if n == dir {
-                            dists[&(current, n)] + 1
-                        } else {
-                            dists[&(current, n)]
-                        };
-                        dists.insert((neighbor, n), dist);
-                    }
-
-                    if !on_heap.contains(&neighbor) {
-                        heap.push((INF - dist, neighbor));
-                        on_heap.insert(neighbor);
-                    }
-                }
-            });
-        }
-
-        dists
-    }
-
-    // Stored because they are needed in part 2
+    // Collect all the individual distances from the shelters (stored because
+    // they are needed in part 2)
     let distss: Vec<_> = regions
         .iter()
         .map(|(shelter, graphs)| {
@@ -476,85 +554,6 @@ fn day_10(input: &str) {
     assert_eq!(solution_1, 63951003648);
 
     // Part 2: now with multinodes
-
-    fn set_neighbors(graphs: &[Graph], mnode: MultiNode, neighbors: &mut Vec<MultiNode>) {
-        let (mut up, mut down, mut left, mut right) = (mnode, mnode, mnode, mnode);
-        for (i, graph) in graphs.iter().enumerate() {
-            let node = mnode[i];
-            let (r, c) = node;
-            let nodes = &graph[&node];
-            // Step up if possible
-            if r > 0 && nodes.contains(&(r - 1, c)) {
-                up[i].0 -= 1;
-            }
-            // Step down if possible
-            if nodes.contains(&(r + 1, c)) {
-                down[i].0 += 1;
-            }
-            // Step left if possible
-            if c > 0 && nodes.contains(&(r, c - 1)) {
-                left[i].1 -= 1;
-            }
-            // Step right if possible
-            if nodes.contains(&(r, c + 1)) {
-                right[i].1 += 1;
-            }
-        }
-        let ns = [up, down, left, right]
-            .into_iter()
-            .filter(|mn| mn != &mnode);
-        neighbors.extend(ns);
-    }
-
-    /* Guess the distance from the multi-node to the multi-shelter: maximum
-    over indiviual distances. Used for the heuristic in the A* algorithm. */
-    fn guess(distss: &[Distances], mnode: MultiNode) -> T {
-        (1..5)
-            .map(|dir| {
-                zip(distss.iter(), mnode.iter().copied())
-                    .map(move |(dists, node)| dists[&(node, dir)])
-                    .max()
-                    .unwrap()
-            })
-            .sum()
-    }
-
-    fn multi_distances(
-        graphs: &[Graph],
-        distss: &[Distances],
-        start: MultiNode,
-        end: MultiNode,
-    ) -> T {
-        /* Essentially A* with maximum of individual distances from shelter as
-        heuristic */
-
-        let mut dists = MultiDistances::from([(start, 0)]);
-        let mut heap = BinaryHeap::from([(0, start)]);
-        let mut on_heap = MultiNodes::from([start]);
-        let mut neighbors: Vec<MultiNode> = Vec::with_capacity(4);
-
-        while let Some((_, current)) = heap.pop() {
-            on_heap.remove(&current);
-            if current == end {
-                return dists[&end];
-            }
-            let dist = dists.get(&current).map(|&d| d + 1).unwrap_or(INF);
-            set_neighbors(graphs, current, &mut neighbors);
-            neighbors.drain(..).for_each(|neighbor| {
-                if dist < *dists.get(&neighbor).unwrap_or(&INF) {
-                    dists.insert(neighbor, dist);
-                    if !on_heap.contains(&neighbor) {
-                        let priority = INF - dist - guess(distss, neighbor);
-                        heap.push((priority, neighbor));
-                        on_heap.insert(neighbor);
-                    }
-                }
-            });
-        }
-
-        INF
-    }
-
     let solution_2 = zip(regions.iter(), distss.iter())
         .map(|((shelter, graphs), dists)| {
             let (start, mut end) = ([(0, 0); 12], [(0, 0); 12]);
