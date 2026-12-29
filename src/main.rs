@@ -464,8 +464,8 @@ fn day_10(input: &str) {
         start: MultiNode,
         end: MultiNode,
     ) -> T {
-        // Essentially A* with maximum of individual distances from shelter as
-        // heuristic
+        // Essentially A* with sum of maximal individual directional distances
+        // from shelter as heuristic
         let mut dists = MultiDistances::from([(start, 0)]);
         let mut heap = BinaryHeap::from([(0, start)]);
         let mut on_heap = MultiNodes::from([start]);
