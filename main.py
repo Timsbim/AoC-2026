@@ -231,32 +231,6 @@ def day_10(file_path):
 
     def distances(graph, start):
         """ Essentially Djikstra with keeping track of directional moves too """
-        #dists = {start: 0, (start, 0): 0, (start, 1): 0, (start, 2): 0, (start, 3): 0}#
-        dists = dict.fromkeys((start, (start, 0), (start, 1), (start, 2), (start, 3)), 0)
-        heap, on_heap = [(0, start)], {start}
-        heapq.heapify(heap)
-        while heap:
-            _, current = heapq.heappop(heap)
-            on_heap.remove(current)
-            for neighbor in graph[current]:
-                dist = dists.get(current, inf) + 1
-                if dist < dists.get(neighbor, inf):
-                    dists[neighbor] = dist
-                    for dir in 0, 1, 2, 3:
-                        dists[neighbor, dir] = dists[current, dir]
-                    match (neighbor[0] - current[0], neighbor[1] - current[1]):
-                        case (-1,  0): dists[neighbor, 0] += 1
-                        case ( 1,  0): dists[neighbor, 1] += 1
-                        case ( 0, -1): dists[neighbor, 2] += 1
-                        case ( 0,  1): dists[neighbor, 3] += 1
-                    if neighbor not in on_heap:
-                        heapq.heappush(heap, (dist, neighbor))
-                        on_heap.add(neighbor)
-
-        return dists
-
-    def distances(graph, start):
-        """ Essentially Djikstra with keeping track of directional moves too """
         dists = dict.fromkeys(((start, n) for n in range(5)), 0)
         heap, on_heap = [(0, start)], {start}
         heapq.heapify(heap)
@@ -279,7 +253,6 @@ def day_10(file_path):
                         on_heap.add(neighbor)
 
         return dists
-
 
     def neighbors(graphs, ps):
         for dr, dc in DRC:
