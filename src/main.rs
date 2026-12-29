@@ -635,6 +635,7 @@ fn day_09(input: &str) {
 
     fn propose(traces: &Traces, position: &Position, proposals: &mut Proposals) {
         use Direction::*;
+
         proposals.clear();
 
         let mut take = [true; 6];
@@ -788,16 +789,16 @@ fn day_09(input: &str) {
             },
         );
 
-    // First mandatory filling of missing traces
+    // Part 1: first mandatory filling of missing traces
     fill(&mut traces, &mut missing, &mut connects);
     let solution_1 = timing(&traces);
     println!(" 1.) {solution_1}");
     assert_eq!(solution_1, 8091056495);
 
-    // Part 2 strategy: try to fit in pieces at the ends of the already
-    // existing paths in the graph **without closing them** (that's an extra
-    // condition). Then fill in madatory pieces. Repeat until all holes are
-    // filled.
+    // Part 2 strategy: try to fit in traces at the ends of the already
+    // existing connections **without closing them** (that's an extra
+    // condition). Then fill in madatory traces. Repeat until all traces are
+    // found.
     let mut proposals = Proposals::new();
     let mut removed = Positions::new();
     loop {
