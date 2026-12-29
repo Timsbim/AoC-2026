@@ -870,12 +870,10 @@ fn day_08(input: &str) {
         .map(|d| {
             let mut i = 100_000_000_000_000 + pwd_start - 1 + d;
             while i > 10_000 {
-                /*
-                    Determine in which step the char at index i was added:
-                    Solve: i <= start + n * (n + 1) / 2
-                        => 0 <= 2 * (start - i) + n + n * n
-                        => 0 <= [-1 + sqrt(b + 8 (i - start)] / 2
-                */
+                // Determine in which step the char at index i was added: Solve
+                //   i <= start + n * (n + 1) / 2
+                //     => 0 <= 2 * (start - i) + n + n * n
+                //     => 0 <= [-1 + sqrt(b + 8 (i - start)] / 2
                 let n_f64 = (-1.0 + (1.0 + 8.0 * ((i - start) as f64)).sqrt()) / 2.0;
                 let n = n_f64.ceil() as usize;
                 i = start + n + (n * (n + 1) / 2) - i - 1;
