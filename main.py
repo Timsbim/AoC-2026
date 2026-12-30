@@ -980,7 +980,7 @@ if __name__ == "__main__":
         solution(Path(f"input/day_{day:02}.txt"))
         end = perf_counter()
         ms = int((end - start) * 1_000)
-        print(f"    Timing: {ms} ms")
+        print(f"    [Timing: {ms} ms]")
     outer_end = perf_counter()
     ms = int((outer_end - outer_start) * 1_000)
-    print(f"... Timing total: {ms} ms");
+    print(f"[Timing total: {ms} ms]");

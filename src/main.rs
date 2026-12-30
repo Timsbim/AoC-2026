@@ -52,10 +52,10 @@ fn main() {
         let start = Instant::now();
         solution(&input);
         let ms = start.elapsed().as_millis();
-        println!("    Timing: {ms} ms");
+        println!("    [Timing: {ms} ms]");
     }
     let ms = start.elapsed().as_millis();
-    println!("... Timing total: {ms} ms");
+    println!("[Timing total: {ms} ms]");
 }
 
 fn solution_12(input: &str) {
